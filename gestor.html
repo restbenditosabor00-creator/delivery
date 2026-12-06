@@ -94,10 +94,7 @@
       <!-- ABA 1: GESTÃO DE PEDIDOS (COM SUB-ABAS DE STATUS)  -->
       <!-- ================================================== -->
       <section id="aba-pedidos" class="aba-conteudo">
-        <!-- Sub-abas de status -->
         <div id="tabsStatusPedidos" class="flex gap-2 overflow-x-auto pb-2 mb-4"></div>
-
-        <!-- Lista de cards de pedidos do status selecionado -->
         <div id="listaPedidosStatus" class="grid md:grid-cols-2 gap-4"></div>
       </section>
 
@@ -514,7 +511,7 @@
     }
 
     // ==================================================
-    // PEDIDOS, STATUS E DISPARO DE WHATSAPP
+    // PEDIDOS, STATUS, PAGAMENTO/TROCO E WHATSAPP
     // ==================================================
     async function carregarPedidos() {
       if (!lojaLogada) return;
@@ -566,6 +563,17 @@
           </li>
         `).join('');
 
+        // Monta a informação de pagamento e troco escolhida pelo cliente
+        let textoPagamento = p.forma_pagamento || 'Não informado';
+        if (p.forma_pagamento === 'Dinheiro') {
+          if (p.troco_para && Number(p.troco_para) > 0) {
+            const devolver = Number(p.troco_para) - Number(p.total);
+            textoPagamento += ` - Troco para ${formatarMoeda(p.troco_para)} (Devolver ${formatarMoeda(devolver)})`;
+          } else {
+            textoPagamento += ' (Sem troco)';
+          }
+        }
+
         // Botões de ação conforme o status atual
         let acoesHtml = '';
         if (p.status === 'novo') {
@@ -596,15 +604,14 @@
               </div>
             `;
           } else {
+            const formas = ['Pix', 'Dinheiro', 'Cartão de Crédito', 'Cartão de Débito'];
+            const optionsPgto = formas.map(f => `<option value="${f}" ${p.forma_pagamento === f ? 'selected' : ''}>${f}</option>`).join('');
             recebimentoHtml = `
               <div class="mt-3 bg-amber-50 border border-amber-200 p-3 rounded-lg">
                 <p class="text-xs font-bold text-amber-900 mb-2">Lançar Recebimento do Cliente:</p>
                 <div class="flex gap-2">
                   <select id="pgto-${p.id}" class="flex-1 border rounded p-1.5 text-xs bg-white">
-                    <option value="Pix">Pix</option>
-                    <option value="Dinheiro">Dinheiro</option>
-                    <option value="Cartão de Crédito">Cartão de Crédito</option>
-                    <option value="Cartão de Débito">Cartão de Débito</option>
+                    ${optionsPgto}
                   </select>
                   <button onclick="lancarRecebimento(${p.id}, ${p.total})" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1.5 rounded">
                     Confirmar Pgto
@@ -628,9 +635,12 @@
                 </span>
               </div>
 
-              <div class="text-xs text-slate-600 mb-2 space-y-0.5">
-                <p><strong>Cliente:</strong> ${p.cliente_nome} • <strong>WhatsApp:</strong> ${p.cliente_whatsapp}</p>
+              <div class="text-xs text-slate-600 mb-2 space-y-1">
+                <p><strong>Cliente:</strong> ${p.cliente_nome} - <strong>WhatsApp:</strong> ${p.cliente_whatsapp}</p>
                 <p><strong>Endereço:</strong> ${p.endereco || 'Retirada na loja'}</p>
+                <p class="bg-blue-50 text-blue-900 px-2 py-1 rounded border border-blue-100">
+                  <strong>Pagamento:</strong> ${textoPagamento}
+                </p>
               </div>
 
               <ul class="border-y border-slate-100 py-2 my-2">${itensHtml}</ul>

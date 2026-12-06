@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Delivery Local - Faça seu Pedido</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 pb-24">
+
+  <!-- Cabeçalho -->
+  <header class="bg-blue-900 text-white sticky top-0 z-30 shadow">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex justify-between items-center">
+      <div class="flex items-center gap-2">
+        <button id="btnVoltarLojas" onclick="voltarParaLojas()" class="hidden text-sm bg-blue-800 px-2.5 py-1 rounded hover:bg-blue-700">← Lojas</button>
+        <h1 class="font-bold text-lg" id="tituloHeader">Delivery Local</h1>
+      </div>
+      <button onclick="abrirMeusPedidos()" class="text-xs bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 rounded font-medium">
+        Meus Pedidos
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-3xl mx-auto p-4">
+
+    <!-- TELA 1: LISTA DE LOJAS -->
+    <section id="telaLojas">
+      <h2 class="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-3">Estabelecimentos Disponíveis</h2>
+      <div id="listaLojas" class="grid gap-3">
+        <p class="text-sm text-slate-500">Carregando lojas...</p>
+      </div>
+    </section>
+
+    <!-- TELA 2: CARDÁPIO DA LOJA -->
+    <section id="telaCardapio" class="hidden">
+      <div id="infoLoja" class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 mb-4"></div>
+      <div id="listaProdutos" class="grid gap-3"></div>
+    </section>
+
+  </main>
+
+  <!-- Barra Inferior do Carrinho -->
+  <div id="barraCarrinho" class="hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 p-3 shadow-lg z-30">
+    <div class="max-w-3xl mx-auto flex justify-between items-center">
+      <div>
+        <p class="text-xs text-slate-500"><span id="qtdItensCarrinho">0</span> item(ns)</p>
+        <p class="font-bold text-blue-900 text-lg" id="subtotalCarrinho">R$ 0,00</p>
+      </div>
+      <button onclick="abrirModalCheckout()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-6 py-2.5 rounded-lg">
+        Ver Sacola
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL: ESCOLHER VARIAÇÃO DO PRODUTO -->
+  <div id="modalProduto" class="hidden fixed inset-0 bg-black/50 z-40 flex items-end sm:items-center justify-center p-2">
+    <div class="bg-white w-full max-w-md rounded-xl p-5 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-start mb-3">
+        <h3 id="mpNome" class="font-bold text-lg text-blue-900"></h3>
+        <button onclick="fecharModal('modalProduto')" class="text-slate-400 text-xl font-bold">&times;</button>
+      </div>
+      <img id="mpFoto" class="w-full h-44 object-cover rounded-lg mb-3 hidden" alt="Foto do produto">
+      <p id="mpDescricao" class="text-sm text-slate-600 mb-4"></p>
+
+      <div id="mpAreaVariacoes" class="mb-4">
+        <label class="block text-xs font-bold uppercase text-slate-500 mb-2">Escolha a opção (Sabor / Tamanho):</label>
+        <div id="mpListaVariacoes" class="space-y-2"></div>
+      </div>
+
+      <div class="flex items-center justify-between border-t pt-4">
+        <div class="flex items-center gap-3">
+          <button onclick="alterarQtdModal(-1)" class="w-8 h-8 rounded bg-slate-200 font-bold">-</button>
+          <span id="mpQtd" class="font-bold">1</span>
+          <button onclick="alterarQtdModal(1)" class="w-8 h-8 rounded bg-slate-200 font-bold">+</button>
+        </div>
+        <button onclick="adicionarAoCarrinho()" class="bg-blue-900 text-white px-5 py-2.5 rounded-lg font-semibold text-sm">
+          Adicionar • <span id="mpTotalBtn">R$ 0,00</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CHECKOUT / FINALIZAR PEDIDO -->
+  <div id="modalCheckout" class="hidden fixed inset-0 bg-black/50 z-40 flex items-end sm:items-center justify-center p-2">
+    <div class="bg-white w-full max-w-md rounded-xl p-5 max-h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-3">
+        <h3 class="font-bold text-lg text-blue-900">Finalizar Pedido</h3>
+        <button onclick="fecharModal('modalCheckout')" class="text-slate-400 text-xl font-bold">&times;</button>
+      </div>
+
+      <div id="checkoutItens" class="divide-y border-y py-2 mb-4 text-sm"></div>
+
+      <!-- Tipo de Entrega -->
+      <div class="mb-3">
+        <label class="block text-xs font-bold uppercase text-slate-500 mb-1.5">Recebimento</label>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="border rounded-lg p-2.5 flex items-center gap-2 cursor-pointer text-sm">
+            <input type="radio" name="tipoEntrega" value="retirada" checked onchange="atualizarResumoCheckout()">
+            <span>Retirada (Grátis)</span>
+          </label>
+          <label class="border rounded-lg p-2.5 flex items-center gap-2 cursor-pointer text-sm">
+            <input type="radio" name="tipoEntrega" value="entrega" onchange="atualizarResumoCheckout()">
+            <span>Entrega (R$ 7,00)</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="space-y-3 mb-4">
+        <input id="cliNome" type="text" placeholder="Seu nome completo" class="w-full border rounded-lg p-2.5 text-sm">
+        <input id="cliWhats" type="tel" placeholder="Seu WhatsApp (com DDD, ex: 81999999999)" class="w-full border rounded-lg p-2.5 text-sm">
+        <textarea id="cliEndereco" rows="2" placeholder="Endereço completo (Rua, número, bairro, referência)" class="hidden w-full border rounded-lg p-2.5 text-sm"></textarea>
+      </div>
+
+      <div class="bg-slate-100 p-3 rounded-lg text-sm space-y-1 mb-4">
+        <div class="flex justify-between"><span>Subtotal:</span><span id="ckSubtotal">R$ 0,00</span></div>
+        <div class="flex justify-between"><span>Taxa de entrega:</span><span id="ckTaxa">R$ 0,00</span></div>
+        <div class="flex justify-between font-bold text-base text-blue-900 border-t pt-1">
+          <span>Total:</span><span id="ckTotal">R$ 0,00</span>
+        </div>
+      </div>
+
+      <button onclick="enviarPedido()" id="btnEnviarPedido" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-lg">
+        Confirmar Pedido
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL: ACOMPANHAR MEUS PEDIDOS -->
+  <div id="modalPedidos" class="hidden fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-3">
+    <div class="bg-white w-full max-w-md rounded-xl p-5 max-h-[85vh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-3">
+        <h3 class="font-bold text-lg text-blue-900">Acompanhar Pedidos</h3>
+        <button onclick="fecharModal('modalPedidos')" class="text-slate-400 text-xl font-bold">&times;</button>
+      </div>
+      <div class="flex gap-2 mb-4">
+        <input id="buscaWhats" type="tel" placeholder="Digite seu WhatsApp com DDD" class="flex-1 border rounded-lg p-2 text-sm">
+        <button onclick="buscarPedidosCliente()" class="bg-blue-900 text-white px-4 rounded-lg text-sm font-medium">Buscar</button>
+      </div>
+      <div id="listaPedidosCliente" class="space-y-3"></div>
+    </div>
+  </div>
+
+  <script>
+    let lojaAtual = null;
+    let carrinho = [];
+    let produtoSelecionado = null;
+    let variacaoSelecionada = null;
+    let qtdModal = 1;
+
+    // Inicialização
+    carregarLojas();
+
+    async function carregarLojas() {
+      const { data, error } = await supabaseClient.from('lojas').select('*').order('nome');
+      const container = document.getElementById('listaLojas');
+      if (error || !data.length) {
+        container.innerHTML = '<p class="text-sm text-slate-500">Nenhuma loja cadastrada.</p>';
+        return;
+      }
+      container.innerHTML = data.map(loja => `
+        <div onclick='abrirLoja(${JSON.stringify(loja)})' class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between cursor-pointer hover:border-blue-500 transition">
+          <div>
+            <h3 class="font-bold text-blue-900">${loja.nome}</h3>
+            <p class="text-xs text-slate-500 mt-0.5">${loja.horario_funcionamento || ''}</p>
+          </div>
+          <span class="text-xs font-bold px-2.5 py-1 rounded-full ${loja.aberta ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">
+            ${loja.aberta ? 'ABERTA' : 'FECHADA'}
+          </span>
+        </div>
+      `).join('');
+    }
+
+    async function abrirLoja(loja) {
+      lojaAtual = loja;
+      carrinho = [];
+      atualizarBarraCarrinho();
+
+      document.getElementById('telaLojas').classList.add('hidden');
+      document.getElementById('telaCardapio').classList.remove('hidden');
+      document.getElementById('btnVoltarLojas').classList.remove('hidden');
+      document.getElementById('tituloHeader').textContent = loja.nome;
+
+      document.getElementById('infoLoja').innerHTML = `
+        <div class="flex justify-between items-center">
+          <div>
+            <h2 class="font-bold text-lg text-blue-900">${loja.nome}</h2>
+            <p class="text-xs text-slate-500">Horário: ${loja.horario_funcionamento}</p>
+            <p class="text-xs text-slate-500">Retirada: Grátis • Entrega: ${formatarMoeda(PLATAFORMA_CONFIG.taxaEntregaPadrao)}</p>
+          </div>
+          <span class="text-xs font-bold px-3 py-1 rounded-full ${loja.aberta ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">
+            ${loja.aberta ? 'ABERTA' : 'FECHADA'}
+          </span>
+        </div>
+      `;
+
+      const { data: produtos } = await supabaseClient
+        .from('produtos')
+        .select('*')
+        .eq('loja_id', loja.id)
+        .eq('ativo', true)
+        .order('categoria');
+
+      const lista = document.getElementById('listaProdutos');
+      if (!produtos || !produtos.length) {
+        lista.innerHTML = '<p class="text-sm text-slate-500">Cardápio vazio no momento.</p>';
+        return;
+      }
+
+      lista.innerHTML = produtos.map(p => {
+        const temVar = Array.isArray(p.variacoes) && p.variacoes.length > 0;
+        const precoExibicao = temVar ? `A partir de ${formatarMoeda(Math.min(...p.variacoes.map(v => Number(v.preco))))}` : formatarMoeda(p.preco_base);
+        return `
+          <div onclick='abrirModalProduto(${JSON.stringify(p).replace(/'/g, "&#39;")})' class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 flex gap-3 cursor-pointer hover:border-blue-400">
+            ${p.foto_url ? `<img src="${p.foto_url}" class="w-24 h-24 rounded-lg object-cover shrink-0">` : ''}
+            <div class="flex-1 flex flex-col justify-between">
+              <div>
+                <h4 class="font-bold text-slate-800">${p.nome}</h4>
+                <p class="text-xs text-slate-500 line-clamp-2 mt-0.5">${p.descricao || ''}</p>
+              </div>
+              <p class="font-bold text-emerald-700 text-sm mt-2">${precoExibicao}</p>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function voltarParaLojas() {
+      document.getElementById('telaLojas').classList.remove('hidden');
+      document.getElementById('telaCardapio').classList.add('hidden');
+      document.getElementById('btnVoltarLojas').classList.add('hidden');
+      document.getElementById('tituloHeader').textContent = 'Delivery Local';
+      document.getElementById('barraCarrinho').classList.add('hidden');
+    }
+
+    function abrirModalProduto(produto) {
+      if (!lojaAtual.aberta) {
+        alert('Esta loja está fechada no momento.');
+        return;
+      }
+      produtoSelecionado = produto;
+      qtdModal = 1;
+      document.getElementById('mpNome').textContent = produto.nome;
+      document.getElementById('mpDescricao').textContent = produto.descricao || '';
+      document.getElementById('mpQtd').textContent = qtdModal;
+
+      const img = document.getElementById('mpFoto');
+      if (produto.foto_url) { img.src = produto.foto_url; img.classList.remove('hidden'); }
+      else { img.classList.add('hidden'); }
+
+      const areaVar = document.getElementById('mpAreaVariacoes');
+      const listaVar = document.getElementById('mpListaVariacoes');
+      const variacoes = Array.isArray(produto.variacoes) ? produto.variacoes : [];
+
+      if (variacoes.length > 0) {
+        areaVar.classList.remove('hidden');
+        variacaoSelecionada = variacoes[0];
+        listaVar.innerHTML = variacoes.map((v, idx) => `
+          <label class="flex justify-between items-center border p-2.5 rounded-lg cursor-pointer text-sm">
+            <div class="flex items-center gap-2">
+              <input type="radio" name="varProd" ${idx === 0 ? 'checked' : ''} onchange='selecionarVariacao(${idx})'>
+              <span>${v.sabor || ''} ${v.tamanho ? '(' + v.tamanho + ')' : ''}</span>
+            </div>
+            <span class="font-bold text-emerald-700">${formatarMoeda(v.preco)}</span>
+          </label>
+        `).join('');
+      } else {
+        areaVar.classList.add('hidden');
+        variacaoSelecionada = { sabor: '', tamanho: '', preco: produto.preco_base };
+      }
+
+      atualizarPrecoModal();
+      document.getElementById('modalProduto').classList.remove('hidden');
+    }
+
+    function selecionarVariacao(idx) {
+      variacaoSelecionada = produtoSelecionado.variacoes[idx];
+      atualizarPrecoModal();
+    }
+
+    function alterarQtdModal(delta) {
+      qtdModal = Math.max(1, qtdModal + delta);
+      document.getElementById('mpQtd').textContent = qtdModal;
+      atualizarPrecoModal();
+    }
+
+    function atualizarPrecoModal() {
+      const total = Number(variacaoSelecionada.preco) * qtdModal;
+      document.getElementById('mpTotalBtn').textContent = formatarMoeda(total);
+    }
+
+    function adicionarAoCarrinho() {
+      const descVar = [variacaoSelecionada.sabor, variacaoSelecionada.tamanho].filter(Boolean).join(' - ');
+      carrinho.push({
+        produto_id: produtoSelecionado.id,
+        nome: produtoSelecionado.nome,
+        variacao: descVar,
+        preco_unit: Number(variacaoSelecionada.preco),
+        qtd: qtdModal,
+        subtotal: Number(variacaoSelecionada.preco) * qtdModal
+      });
+      fecharModal('modalProduto');
+      atualizarBarraCarrinho();
+    }
+
+    function atualizarBarraCarrinho() {
+      const barra = document.getElementById('barraCarrinho');
+      if (carrinho.length === 0) { barra.classList.add('hidden'); return; }
+      barra.classList.remove('hidden');
+      const totalItens = carrinho.reduce((acc, i) => acc + i.qtd, 0);
+      const subtotal = carrinho.reduce((acc, i) => acc + i.subtotal, 0);
+      document.getElementById('qtdItensCarrinho').textContent = totalItens;
+      document.getElementById('subtotalCarrinho').textContent = formatarMoeda(subtotal);
+    }
+
+    function abrirModalCheckout() {
+      const lista = document.getElementById('checkoutItens');
+      lista.innerHTML = carrinho.map((item, idx) => `
+        <div class="py-2 flex justify-between items-center">
+          <div>
+            <p class="font-semibold">${item.qtd}x ${item.nome}</p>
+            ${item.variacao ? `<p class="text-xs text-slate-500">${item.variacao}</p>` : ''}
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="font-medium">${formatarMoeda(item.subtotal)}</span>
+            <button onclick="removerItem(${idx})" class="text-red-500 text-xs font-bold">✕</button>
+          </div>
+        </div>
+      `).join('');
+      atualizarResumoCheckout();
+      document.getElementById('modalCheckout').classList.remove('hidden');
+    }
+
+    function removerItem(idx) {
+      carrinho.splice(idx, 1);
+      atualizarBarraCarrinho();
+      if (carrinho.length === 0) fecharModal('modalCheckout');
+      else abrirModalCheckout();
+    }
+
+    function atualizarResumoCheckout() {
+      const tipo = document.querySelector('input[name="tipoEntrega"]:checked').value;
+      const campoEnd = document.getElementById('cliEndereco');
+      const taxa = tipo === 'entrega' ? PLATAFORMA_CONFIG.taxaEntregaPadrao : 0;
+
+      if (tipo === 'entrega') campoEnd.classList.remove('hidden');
+      else campoEnd.classList.add('hidden');
+
+      const subtotal = carrinho.reduce((acc, i) => acc + i.subtotal, 0);
+      document.getElementById('ckSubtotal').textContent = formatarMoeda(subtotal);
+      document.getElementById('ckTaxa').textContent = formatarMoeda(taxa);
+      document.getElementById('ckTotal').textContent = formatarMoeda(subtotal + taxa);
+    }
+
+    async function enviarPedido() {
+      const nome = document.getElementById('cliNome').value.trim();
+      const whats = document.getElementById('cliWhats').value.replace(/\D/g, '');
+      const tipo = document.querySelector('input[name="tipoEntrega"]:checked').value;
+      const endereco = document.getElementById('cliEndereco').value.trim();
+
+      if (!nome || whats.length < 10) return alert('Informe seu nome e WhatsApp com DDD.');
+      if (tipo === 'entrega' && !endereco) return alert('Informe o endereço de entrega.');
+
+      const subtotal = carrinho.reduce((acc, i) => acc + i.subtotal, 0);
+      const taxa = tipo === 'entrega' ? PLATAFORMA_CONFIG.taxaEntregaPadrao : 0;
+
+      const btn = document.getElementById('btnEnviarPedido');
+      btn.disabled = true; btn.textContent = 'Enviando...';
+
+      const { error } = await supabaseClient.from('pedidos').insert([{
+        loja_id: lojaAtual.id,
+        cliente_nome: nome,
+        cliente_whatsapp: whats,
+        tipo_entrega: tipo,
+        endereco: tipo === 'entrega' ? endereco : 'Retirada na loja',
+        taxa_entrega: taxa,
+        itens: carrinho,
+        subtotal: subtotal,
+        total: subtotal + taxa,
+        status: 'novo'
+      }]);
+
+      btn.disabled = false; btn.textContent = 'Confirmar Pedido';
+
+      if (error) return alert('Erro ao enviar pedido: ' + error.message);
+
+      localStorage.setItem('ultimo_whatsapp_cliente', whats);
+      carrinho = [];
+      atualizarBarraCarrinho();
+      fecharModal('modalCheckout');
+      alert('Pedido enviado com sucesso! Acompanhe o status em "Meus Pedidos".');
+      abrirMeusPedidos();
+    }
+
+    function abrirMeusPedidos() {
+      const salvo = localStorage.getItem('ultimo_whatsapp_cliente') || '';
+      document.getElementById('buscaWhats').value = salvo;
+      document.getElementById('modalPedidos').classList.remove('hidden');
+      if (salvo) buscarPedidosCliente();
+    }
+
+    async function buscarPedidosCliente() {
+      const whats = document.getElementById('buscaWhats').value.replace(/\D/g, '');
+      if (!whats) return;
+      const { data } = await supabaseClient
+        .from('pedidos')
+        .select('*, lojas(nome)')
+        .eq('cliente_whatsapp', whats)
+        .order('created_at', { ascending: false })
+        .limit(10);
+
+      const container = document.getElementById('listaPedidosCliente');
+      if (!data || !data.length) {
+        container.innerHTML = '<p class="text-sm text-slate-500">Nenhum pedido encontrado para este WhatsApp.</p>';
+        return;
+      }
+
+      container.innerHTML = data.map(p => {
+        const st = STATUS_MAP[p.status] || { label: p.status, cor: 'bg-slate-100' };
+        return `
+          <div class="border rounded-lg p-3 text-sm">
+            <div class="flex justify-between items-center mb-1">
+              <span class="font-bold text-blue-900">Pedido #${p.id} • ${p.lojas?.nome || ''}</span>
+              <span class="text-xs text-slate-400">${new Date(p.created_at).toLocaleDateString('pt-BR')}</span>
+            </div>
+            <span class="inline-block text-xs font-bold px-2.5 py-1 rounded-full ${st.cor} mb-2">${st.label}</span>
+            <p class="text-xs text-slate-600">Total: <strong>${formatarMoeda(p.total)}</strong> (${p.tipo_entrega === 'entrega' ? 'Entrega' : 'Retirada'})</p>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function fecharModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    // Atualização em tempo real se o modal de pedidos estiver aberto
+    supabaseClient.channel('pedidos-cliente')
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'pedidos' }, () => {
+        if (!document.getElementById('modalPedidos').classList.contains('hidden')) {
+          buscarPedidosCliente();
+        }
+      }).subscribe();
+  </script>
+</body>
+</html>

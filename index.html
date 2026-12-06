@@ -8,7 +8,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
 </head>
-<body class="bg-slate-50 text-slate-800 pb-24">
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col pb-24">
 
   <!-- Cabeçalho -->
   <header class="bg-blue-900 text-white sticky top-0 z-30 shadow">
@@ -23,7 +23,7 @@
     </div>
   </header>
 
-  <main class="max-w-3xl mx-auto p-4">
+  <main class="max-w-3xl w-full mx-auto p-4 flex-1">
 
     <!-- TELA 1: LISTA DE LOJAS -->
     <section id="telaLojas">
@@ -40,6 +40,13 @@
     </section>
 
   </main>
+
+  <!-- Rodapé discreto -->
+  <footer class="w-full text-center py-4 mt-8">
+    <p class="text-xs text-slate-400 tracking-wide">
+      Desenvolvido por <span class="font-medium text-slate-500">Rivaldo Florencio</span>
+    </p>
+  </footer>
 
   <!-- Barra Inferior do Carrinho -->
   <div id="barraCarrinho" class="hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 p-3 shadow-lg z-30">
@@ -76,7 +83,7 @@
           <button onclick="alterarQtdModal(1)" class="w-8 h-8 rounded bg-slate-200 font-bold">+</button>
         </div>
         <button onclick="adicionarAoCarrinho()" class="bg-blue-900 text-white px-5 py-2.5 rounded-lg font-semibold text-sm">
-          Adicionar • <span id="mpTotalBtn">R$ 0,00</span>
+          Adicionar - <span id="mpTotalBtn">R$ 0,00</span>
         </button>
       </div>
     </div>
@@ -107,12 +114,44 @@
         </div>
       </div>
 
-      <div class="space-y-3 mb-4">
+      <!-- Dados do Cliente -->
+      <div class="space-y-3 mb-3">
         <input id="cliNome" type="text" placeholder="Seu nome completo" class="w-full border rounded-lg p-2.5 text-sm">
         <input id="cliWhats" type="tel" placeholder="Seu WhatsApp (com DDD, ex: 81999999999)" class="w-full border rounded-lg p-2.5 text-sm">
         <textarea id="cliEndereco" rows="2" placeholder="Endereço completo (Rua, número, bairro, referência)" class="hidden w-full border rounded-lg p-2.5 text-sm"></textarea>
       </div>
 
+      <!-- Forma de Pagamento -->
+      <div class="mb-3">
+        <label class="block text-xs font-bold uppercase text-slate-500 mb-1.5">Forma de Pagamento</label>
+        <select id="cliFormaPgto" onchange="alternarOpcoesDinheiro()" class="w-full border rounded-lg p-2.5 text-sm bg-white">
+          <option value="Pix">Pix</option>
+          <option value="Cartão de Crédito">Cartão de Crédito</option>
+          <option value="Cartão de Débito">Cartão de Débito</option>
+          <option value="Dinheiro">Dinheiro</option>
+        </select>
+      </div>
+
+      <!-- Opções de Troco (aparece apenas quando Dinheiro está selecionado) -->
+      <div id="areaTroco" class="hidden mb-4 bg-amber-50 border border-amber-200 rounded-lg p-3 space-y-2">
+        <label class="block text-xs font-bold uppercase text-amber-900">Vai precisar de troco?</label>
+        <div class="flex gap-5 text-sm">
+          <label class="flex items-center gap-1.5 cursor-pointer">
+            <input type="radio" name="precisaTroco" value="nao" checked onchange="alternarCampoValorTroco()">
+            <span>Não</span>
+          </label>
+          <label class="flex items-center gap-1.5 cursor-pointer">
+            <input type="radio" name="precisaTroco" value="sim" onchange="alternarCampoValorTroco()">
+            <span>Sim</span>
+          </label>
+        </div>
+        <div id="campoValorTroco" class="hidden pt-1">
+          <label class="block text-xs text-slate-600 mb-1">Troco para quanto? (R$)</label>
+          <input id="cliTrocoPara" type="number" step="0.01" placeholder="Ex: 50.00" class="w-full border rounded-lg p-2 text-sm bg-white">
+        </div>
+      </div>
+
+      <!-- Resumo de Valores -->
       <div class="bg-slate-100 p-3 rounded-lg text-sm space-y-1 mb-4">
         <div class="flex justify-between"><span>Subtotal:</span><span id="ckSubtotal">R$ 0,00</span></div>
         <div class="flex justify-between"><span>Taxa de entrega:</span><span id="ckTaxa">R$ 0,00</span></div>
@@ -149,18 +188,18 @@
     let variacaoSelecionada = null;
     let qtdModal = 1;
 
-    // Inicialização
+    // Carrega as lojas ao abrir a página
     carregarLojas();
 
     async function carregarLojas() {
       const { data, error } = await supabaseClient.from('lojas').select('*').order('nome');
       const container = document.getElementById('listaLojas');
-      if (error || !data.length) {
+      if (error || !data || !data.length) {
         container.innerHTML = '<p class="text-sm text-slate-500">Nenhuma loja cadastrada.</p>';
         return;
       }
       container.innerHTML = data.map(loja => `
-        <div onclick='abrirLoja(${JSON.stringify(loja)})' class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between cursor-pointer hover:border-blue-500 transition">
+        <div onclick='abrirLoja(${JSON.stringify(loja).replace(/'/g, "&#39;")})' class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between cursor-pointer hover:border-blue-500 transition">
           <div>
             <h3 class="font-bold text-blue-900">${loja.nome}</h3>
             <p class="text-xs text-slate-500 mt-0.5">${loja.horario_funcionamento || ''}</p>
@@ -187,7 +226,7 @@
           <div>
             <h2 class="font-bold text-lg text-blue-900">${loja.nome}</h2>
             <p class="text-xs text-slate-500">Horário: ${loja.horario_funcionamento}</p>
-            <p class="text-xs text-slate-500">Retirada: Grátis • Entrega: ${formatarMoeda(PLATAFORMA_CONFIG.taxaEntregaPadrao)}</p>
+            <p class="text-xs text-slate-500">Retirada: Grátis - Entrega: ${formatarMoeda(PLATAFORMA_CONFIG.taxaEntregaPadrao)}</p>
           </div>
           <span class="text-xs font-bold px-3 py-1 rounded-full ${loja.aberta ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">
             ${loja.aberta ? 'ABERTA' : 'FECHADA'}
@@ -210,7 +249,9 @@
 
       lista.innerHTML = produtos.map(p => {
         const temVar = Array.isArray(p.variacoes) && p.variacoes.length > 0;
-        const precoExibicao = temVar ? `A partir de ${formatarMoeda(Math.min(...p.variacoes.map(v => Number(v.preco))))}` : formatarMoeda(p.preco_base);
+        const precoExibicao = temVar
+          ? `A partir de ${formatarMoeda(Math.min(...p.variacoes.map(v => Number(v.preco))))}`
+          : formatarMoeda(p.preco_base);
         return `
           <div onclick='abrirModalProduto(${JSON.stringify(p).replace(/'/g, "&#39;")})' class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 flex gap-3 cursor-pointer hover:border-blue-400">
             ${p.foto_url ? `<img src="${p.foto_url}" class="w-24 h-24 rounded-lg object-cover shrink-0">` : ''}
@@ -329,6 +370,7 @@
         </div>
       `).join('');
       atualizarResumoCheckout();
+      alternarOpcoesDinheiro();
       document.getElementById('modalCheckout').classList.remove('hidden');
     }
 
@@ -353,17 +395,55 @@
       document.getElementById('ckTotal').textContent = formatarMoeda(subtotal + taxa);
     }
 
+    // Controla exibição da área de troco quando a forma de pagamento for Dinheiro
+    function alternarOpcoesDinheiro() {
+      const forma = document.getElementById('cliFormaPgto').value;
+      const areaTroco = document.getElementById('areaTroco');
+      if (forma === 'Dinheiro') {
+        areaTroco.classList.remove('hidden');
+        alternarCampoValorTroco();
+      } else {
+        areaTroco.classList.add('hidden');
+        document.getElementById('cliTrocoPara').value = '';
+      }
+    }
+
+    function alternarCampoValorTroco() {
+      const precisa = document.querySelector('input[name="precisaTroco"]:checked').value;
+      const campo = document.getElementById('campoValorTroco');
+      if (precisa === 'sim') {
+        campo.classList.remove('hidden');
+      } else {
+        campo.classList.add('hidden');
+        document.getElementById('cliTrocoPara').value = '';
+      }
+    }
+
     async function enviarPedido() {
       const nome = document.getElementById('cliNome').value.trim();
       const whats = document.getElementById('cliWhats').value.replace(/\D/g, '');
       const tipo = document.querySelector('input[name="tipoEntrega"]:checked').value;
       const endereco = document.getElementById('cliEndereco').value.trim();
+      const formaPgto = document.getElementById('cliFormaPgto').value;
 
       if (!nome || whats.length < 10) return alert('Informe seu nome e WhatsApp com DDD.');
       if (tipo === 'entrega' && !endereco) return alert('Informe o endereço de entrega.');
 
       const subtotal = carrinho.reduce((acc, i) => acc + i.subtotal, 0);
       const taxa = tipo === 'entrega' ? PLATAFORMA_CONFIG.taxaEntregaPadrao : 0;
+      const totalPedido = subtotal + taxa;
+
+      // Valida o troco se o cliente escolheu Dinheiro
+      let trocoPara = null;
+      if (formaPgto === 'Dinheiro') {
+        const precisaTroco = document.querySelector('input[name="precisaTroco"]:checked').value;
+        if (precisaTroco === 'sim') {
+          trocoPara = Number(document.getElementById('cliTrocoPara').value);
+          if (!trocoPara || trocoPara <= totalPedido) {
+            return alert('Informe um valor para troco maior que o total do pedido (' + formatarMoeda(totalPedido) + ').');
+          }
+        }
+      }
 
       const btn = document.getElementById('btnEnviarPedido');
       btn.disabled = true; btn.textContent = 'Enviando...';
@@ -377,7 +457,9 @@
         taxa_entrega: taxa,
         itens: carrinho,
         subtotal: subtotal,
-        total: subtotal + taxa,
+        total: totalPedido,
+        forma_pagamento: formaPgto,
+        troco_para: trocoPara,
         status: 'novo'
       }]);
 
@@ -387,6 +469,10 @@
 
       localStorage.setItem('ultimo_whatsapp_cliente', whats);
       carrinho = [];
+      document.getElementById('cliFormaPgto').value = 'Pix';
+      document.querySelector('input[name="precisaTroco"][value="nao"]').checked = true;
+      alternarOpcoesDinheiro();
+
       atualizarBarraCarrinho();
       fecharModal('modalCheckout');
       alert('Pedido enviado com sucesso! Acompanhe o status em "Meus Pedidos".');
@@ -421,11 +507,12 @@
         return `
           <div class="border rounded-lg p-3 text-sm">
             <div class="flex justify-between items-center mb-1">
-              <span class="font-bold text-blue-900">Pedido #${p.id} • ${p.lojas?.nome || ''}</span>
+              <span class="font-bold text-blue-900">Pedido #${p.id} - ${p.lojas?.nome || ''}</span>
               <span class="text-xs text-slate-400">${new Date(p.created_at).toLocaleDateString('pt-BR')}</span>
             </div>
             <span class="inline-block text-xs font-bold px-2.5 py-1 rounded-full ${st.cor} mb-2">${st.label}</span>
             <p class="text-xs text-slate-600">Total: <strong>${formatarMoeda(p.total)}</strong> (${p.tipo_entrega === 'entrega' ? 'Entrega' : 'Retirada'})</p>
+            <p class="text-xs text-slate-500">Pagamento: ${p.forma_pagamento || 'Não informado'}${p.troco_para ? ' (Troco p/ ' + formatarMoeda(p.troco_para) + ')' : ''}</p>
           </div>
         `;
       }).join('');
@@ -435,7 +522,7 @@
       document.getElementById(id).classList.add('hidden');
     }
 
-    // Atualização em tempo real se o modal de pedidos estiver aberto
+    // Atualiza o modal de pedidos do cliente ao vivo quando o gestor mudar o status
     supabaseClient.channel('pedidos-cliente')
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'pedidos' }, () => {
         if (!document.getElementById('modalPedidos').classList.contains('hidden')) {

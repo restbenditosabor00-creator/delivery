@@ -416,8 +416,8 @@
     let statusAbaAtual = 'novo';
     let pedidosPendentesGuia = [];
 
-    // Ordem fixa das abas de status
-    const ORDEM_STATUS = ['novo', 'aprovado', 'preparando', 'embalando', 'em_rota', 'entregue', 'cancelado'];
+    // Ordem das abas de status (sem a etapa "embalando")
+    const ORDEM_STATUS = ['novo', 'aprovado', 'preparando', 'em_rota', 'entregue', 'cancelado'];
 
     // Inicialização ao abrir a página
     carregarLojasLogin();
@@ -574,7 +574,7 @@
           }
         }
 
-        // Botões de ação conforme o status atual
+        // Botões de ação conforme o status atual (sem etapa "embalando")
         let acoesHtml = '';
         if (p.status === 'novo') {
           acoesHtml = `
@@ -584,8 +584,6 @@
         } else if (p.status === 'aprovado') {
           acoesHtml = `<button onclick="alterarStatusPedido(${p.id}, 'preparando')" class="flex-1 bg-indigo-700 text-white text-xs font-bold py-2 rounded-lg">Mover para: Em preparação</button>`;
         } else if (p.status === 'preparando') {
-          acoesHtml = `<button onclick="alterarStatusPedido(${p.id}, 'embalando')" class="flex-1 bg-purple-700 text-white text-xs font-bold py-2 rounded-lg">Mover para: Embalando</button>`;
-        } else if (p.status === 'embalando') {
           const prox = p.tipo_entrega === 'entrega' ? 'em_rota' : 'entregue';
           const labelProx = p.tipo_entrega === 'entrega' ? 'Saiu para Entrega' : 'Marcar como Entregue (Retirada)';
           acoesHtml = `<button onclick="alterarStatusPedido(${p.id}, '${prox}')" class="flex-1 bg-sky-700 text-white text-xs font-bold py-2 rounded-lg">${labelProx}</button>`;
@@ -665,6 +663,7 @@
       }).join('');
     }
 
+    // Atualiza o status no banco sem abrir o WhatsApp automaticamente
     async function alterarStatusPedido(pedidoId, novoStatus) {
       const { error } = await supabaseClient
         .from('pedidos')
@@ -673,14 +672,10 @@
 
       if (error) return alert('Erro ao atualizar status: ' + error.message);
 
-      const pedido = todosPedidos.find(p => p.id === pedidoId);
-      if (pedido) {
-        pedido.status = novoStatus;
-        abrirWhatsAppCliente(pedidoId, novoStatus);
-      }
       await carregarPedidos();
     }
 
+    // Dispara a mensagem no WhatsApp somente quando o gestor clica no botão WhatsApp
     function abrirWhatsAppCliente(pedidoId, statusForcado) {
       const p = todosPedidos.find(item => item.id === pedidoId);
       if (!p) return;

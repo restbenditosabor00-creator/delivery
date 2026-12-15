@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Painel Master - Controle de Comissões (10%)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <style>
+    /* Impressão A4 exclusiva para a Guia de Cobrança */
+    @media print {
+      body * { visibility: hidden; }
+      #areaImpressaoGuia, #areaImpressaoGuia * { visibility: visible; }
+      #areaImpressaoGuia {
+        position: fixed;
+        inset: 0;
+        background: white;
+        padding: 12mm;
+        margin: 0;
+        width: 100%;
+        box-shadow: none !important;
+      }
+      .no-print { display: none !important; }
+      @page { size: A4 portrait; margin: 10mm; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+
+  <!-- TELA DE LOGIN MASTER -->
+  <section id="telaLoginMaster" class="min-h-screen flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-md border border-slate-200 p-6">
+      <div class="text-center mb-6">
+        <p class="text-[11px] font-bold uppercase tracking-widest text-emerald-700">Administração Geral</p>
+        <h1 class="text-2xl font-bold text-blue-900 mt-1">Painel Master</h1>
+        <p class="text-xs text-slate-500 mt-1">Controle consolidado de repasses (10%)</p>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Senha Master</label>
+          <input id="inputSenhaMaster" type="password" onkeydown="if(event.key==='Enter') entrarMaster()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm">
+        </div>
+        <button onclick="entrarMaster()" class="w-full bg-blue-900 hover:bg-blue-800 text-white font-bold py-2.5 rounded-lg">
+          Acessar Painel
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- PAINEL PRINCIPAL MASTER -->
+  <div id="painelMaster" class="hidden pb-12">
+
+    <!-- Cabeçalho -->
+    <header class="bg-blue-900 text-white sticky top-0 z-30 shadow">
+      <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-2">
+        <div>
+          <h1 class="font-bold text-lg leading-tight">Painel Master - Delivery</h1>
+          <p class="text-xs text-blue-200">Favorecido Pix: <span id="headerBeneficiario"></span></p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="carregarDadosMaster()" class="text-xs bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 rounded font-semibold">
+            Atualizar Dados
+          </button>
+          <button onclick="sairMaster()" class="text-xs bg-blue-800 hover:bg-blue-700 px-3 py-1.5 rounded">
+            Sair
+          </button>
+        </div>
+      </div>
+
+      <!-- Navegação -->
+      <nav class="bg-blue-950/60 border-t border-blue-800">
+        <div class="max-w-6xl mx-auto px-2 flex gap-1 text-xs sm:text-sm font-medium">
+          <button onclick="mudarAbaMaster('financeiro')" id="tab-financeiro" class="tab-btn px-4 py-2.5 border-b-2 border-emerald-400 text-white">
+            Comissões (10%)
+          </button>
+          <button onclick="mudarAbaMaster('lojas')" id="tab-lojas" class="tab-btn px-4 py-2.5 border-b-2 border-transparent text-blue-200 hover:text-white">
+            Gerenciar Lojas
+          </button>
+        </div>
+      </nav>
+    </header>
+
+    <main class="max-w-6xl mx-auto p-4">
+
+      <!-- ================================================== -->
+      <!-- ABA 1: FINANCEIRO CONSOLIDADO (TODAS AS LOJAS)     -->
+      <!-- ================================================== -->
+      <section id="sec-financeiro" class="sec-master space-y-4">
+
+        <!-- Barra de Filtros -->
+        <div class="bg-white p-4 rounded-xl border border-slate-200 flex flex-wrap items-end justify-between gap-3">
+          <div class="flex flex-wrap items-end gap-3">
+            <div>
+              <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Período</label>
+              <select id="filtroTipoPeriodo" onchange="alternarTipoPeriodo()" class="border rounded-lg p-2 text-sm bg-white">
+                <option value="mes">Por Mês</option>
+                <option value="todos">Todo o Período</option>
+              </select>
+            </div>
+            <div id="wrapMesRef">
+              <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Mês de Referência</label>
+              <input id="masterMesRef" type="month" onchange="renderizarTudo()" class="border rounded-lg p-2 text-sm">
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Filtrar Loja no Extrato</label>
+              <select id="filtroLojaExtrato" onchange="renderizarExtrato()" class="border rounded-lg p-2 text-sm bg-white min-w-[180px]">
+                <option value="">Todas as lojas</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Situação</label>
+              <select id="filtroSituacaoExtrato" onchange="renderizarExtrato()" class="border rounded-lg p-2 text-sm bg-white">
+                <option value="">Todas</option>
+                <option value="pendente">Apenas Pendentes</option>
+                <option value="quitado">Apenas Quitados</option>
+              </select>
+            </div>
+          </div>
+
+          <button onclick="abrirGuiaConsolidada()" class="bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold px-4 py-2.5 rounded-lg">
+            Imprimir Resumo Geral (A4)
+          </button>
+        </div>
+
+        <!-- Cards de Totais Globais -->
+        <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="bg-white p-4 rounded-xl border border-slate-200">
+            <p class="text-xs text-slate-500">Total a Receber (10% Pendente)</p>
+            <p id="kpiPendente" class="text-2xl font-bold text-red-600 mt-1">R$ 0,00</p>
+          </div>
+          <div class="bg-white p-4 rounded-xl border border-slate-200">
+            <p class="text-xs text-slate-500">Total Já Recebido (10% Quitado)</p>
+            <p id="kpiQuitado" class="text-2xl font-bold text-emerald-700 mt-1">R$ 0,00</p>
+          </div>
+          <div class="bg-white p-4 rounded-xl border border-slate-200">
+            <p class="text-xs text-slate-500">Volume Total Vendido (Pago)</p>
+            <p id="kpiVendas" class="text-2xl font-bold text-blue-900 mt-1">R$ 0,00</p>
+          </div>
+          <div class="bg-white p-4 rounded-xl border border-slate-200">
+            <p class="text-xs text-slate-500">Pedidos Pagos / Lojas</p>
+            <p id="kpiQtd" class="text-2xl font-bold text-slate-700 mt-1">0 / 0</p>
+          </div>
+        </div>
+
+        <!-- Tabela Consolidada por Loja -->
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+          <div class="px-4 py-3 border-b bg-slate-50 flex justify-between items-center">
+            <h2 class="font-bold text-sm text-blue-900">Consolidado por Loja</h2>
+            <span class="text-xs text-slate-500">Apenas pedidos entregues e marcados como pagos</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-50 border-b text-xs uppercase text-slate-500">
+                <tr>
+                  <th class="p-3">Loja</th>
+                  <th class="p-3 text-center">Pedidos Pagos</th>
+                  <th class="p-3 text-right">Total Vendido</th>
+                  <th class="p-3 text-right">10% Pendente</th>
+                  <th class="p-3 text-right">10% Quitado</th>
+                  <th class="p-3 text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tabelaResumoLojas" class="divide-y"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Extrato Detalhado de Todos os Pedidos Pagos -->
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+          <div class="px-4 py-3 border-b bg-slate-50 flex justify-between items-center">
+            <h2 class="font-bold text-sm text-blue-900">Extrato Detalhado de Comissões</h2>
+            <span id="contadorExtrato" class="text-xs text-slate-500">0 registro(s)</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-50 border-b text-xs uppercase text-slate-500">
+                <tr>
+                  <th class="p-3">Data</th>
+                  <th class="p-3">Loja</th>
+                  <th class="p-3">Pedido</th>
+                  <th class="p-3">Cliente</th>
+                  <th class="p-3 text-right">Valor Pago</th>
+                  <th class="p-3 text-right">Comissão (10%)</th>
+                  <th class="p-3 text-center">Situação</th>
+                  <th class="p-3 text-right">Ação</th>
+                </tr>
+              </thead>
+              <tbody id="tabelaExtratoMaster" class="divide-y"></tbody>
+            </table>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ================================================== -->
+      <!-- ABA 2: GERENCIAR LOJAS CADASTRADAS                 -->
+      <!-- ================================================== -->
+      <section id="sec-lojas" class="sec-master hidden space-y-4">
+        <div class="flex justify-between items-center">
+          <h2 class="font-bold text-lg text-blue-900">Lojas Cadastradas no Sistema</h2>
+          <button onclick="abrirModalLoja()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold px-4 py-2 rounded-lg">
+            + Cadastrar Loja
+          </button>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50 border-b text-xs uppercase text-slate-500">
+              <tr>
+                <th class="p-3">Nome da Loja</th>
+                <th class="p-3">Horário</th>
+                <th class="p-3">Senha do Gestor</th>
+                <th class="p-3">Status</th>
+                <th class="p-3 text-right">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="tabelaLojasMaster" class="divide-y"></tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- MODAL: CADASTRAR / EDITAR LOJA -->
+  <div id="modalLojaMaster" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-3">
+    <div class="bg-white w-full max-w-md rounded-xl p-5 space-y-3">
+      <div class="flex justify-between items-center">
+        <h3 id="tituloModalLoja" class="font-bold text-lg text-blue-900">Cadastrar Nova Loja</h3>
+        <button onclick="fecharModal('modalLojaMaster')" class="text-slate-400 text-xl font-bold">&times;</button>
+      </div>
+      <input type="hidden" id="editLojaId">
+      <div>
+        <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Nome do Estabelecimento</label>
+        <input id="editLojaNome" type="text" class="w-full border rounded-lg p-2.5 text-sm">
+      </div>
+      <div>
+        <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Horário de Funcionamento</label>
+        <input id="editLojaHorario" type="text" placeholder="Ex: Seg a Dom: 18h às 23h" class="w-full border rounded-lg p-2.5 text-sm">
+      </div>
+      <div>
+        <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Senha de Acesso do Gestor</label>
+        <input id="editLojaSenha" type="text" class="w-full border rounded-lg p-2.5 text-sm">
+      </div>
+      <div>
+        <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Status Inicial</label>
+        <select id="editLojaAberta" class="w-full border rounded-lg p-2.5 text-sm bg-white">
+          <option value="true">Aberta</option>
+          <option value="false">Fechada</option>
+        </select>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="fecharModal('modalLojaMaster')" class="px-4 py-2 text-sm border rounded-lg">Cancelar</button>
+        <button onclick="salvarLojaMaster()" class="px-5 py-2 text-sm bg-emerald-600 text-white font-bold rounded-lg">Salvar Loja</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: GUIA DE COBRANÇA PIX / RESUMO A4 -->
+  <div id="modalGuiaMaster" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3">
+    <div id="areaImpressaoGuia" class="bg-white w-full max-w-2xl rounded-xl p-6 max-h-[92vh] overflow-y-auto shadow-2xl">
+      <div class="flex justify-between items-start border-b-2 border-blue-900 pb-3 mb-4">
+        <div>
+          <h2 id="guiaTitulo" class="text-xl font-bold text-blue-900">GUIA DE REPASSE - 10%</h2>
+          <p class="text-xs text-slate-500">Taxa de intermediação de pedidos do sistema de delivery</p>
+        </div>
+        <div class="text-right text-xs">
+          <p><strong>Estabelecimento:</strong> <span id="guiaLoja"></span></p>
+          <p><strong>Período:</strong> <span id="guiaPeriodo"></span></p>
+          <p><strong>Emissão:</strong> <span id="guiaEmissao"></span></p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-3 bg-slate-50 p-3 rounded-lg border border-slate-200 mb-4 text-center">
+        <div>
+          <p class="text-xs text-slate-500">Pedidos Pendentes</p>
+          <p id="guiaQtd" class="font-bold text-lg text-blue-900">0</p>
+        </div>
+        <div>
+          <p class="text-xs text-slate-500">Base de Cálculo</p>
+          <p id="guiaBase" class="font-bold text-lg text-slate-700">R$ 0,00</p>
+        </div>
+        <div>
+          <p class="text-xs text-slate-500">Total a Pagar (10%)</p>
+          <p id="guiaTotal" class="font-bold text-xl text-emerald-700">R$ 0,00</p>
+        </div>
+      </div>
+
+      <div class="border-2 border-emerald-600 bg-emerald-50/50 rounded-xl p-4 mb-4">
+        <p class="text-xs font-bold uppercase text-emerald-800 mb-1">Dados para Pagamento via PIX</p>
+        <p class="text-sm"><strong>Chave Pix (CPF):</strong> <span id="guiaPix" class="font-mono font-bold text-base"></span></p>
+        <p class="text-sm"><strong>Favorecido:</strong> <span id="guiaFavorecido"></span></p>
+        <button onclick="copiarResumoGuia()" class="no-print mt-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1.5 rounded">
+          Copiar Texto de Cobrança para WhatsApp
+        </button>
+      </div>
+
+      <div class="mb-4">
+        <p class="text-xs font-bold uppercase text-slate-500 mb-1.5">Detalhamento</p>
+        <table class="w-full text-xs border-collapse border border-slate-200">
+          <thead class="bg-slate-100">
+            <tr>
+              <th class="border p-1.5 text-left">Data</th>
+              <th class="border p-1.5 text-left">Origem / Pedido</th>
+              <th class="border p-1.5 text-left">Cliente</th>
+              <th class="border p-1.5 text-right">Valor Venda</th>
+              <th class="border p-1.5 text-right">Repasse (10%)</th>
+            </tr>
+          </thead>
+          <tbody id="guiaTabela"></tbody>
+        </table>
+      </div>
+
+      <div class="no-print flex justify-end gap-2 border-t pt-4">
+        <button onclick="fecharModal('modalGuiaMaster')" class="px-4 py-2 text-sm border rounded-lg">Fechar</button>
+        <button onclick="window.print()" class="px-5 py-2 text-sm bg-blue-900 text-white font-bold rounded-lg">Imprimir / Salvar PDF (A4)</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ALTERE AQUI A SUA SENHA PESSOAL DE ACESSO MASTER
+    const SENHA_MASTER = 'admin2026';
+
+    let todasLojas = [];
+    let todosPedidosPagos = [];
+    let textoCobrancaAtual = '';
+
+    // Define o mês atual como padrão no filtro
+    document.getElementById('masterMesRef').value = new Date().toISOString().slice(0, 7);
+    document.getElementById('headerBeneficiario').textContent = `${PLATAFORMA_CONFIG.beneficiario} (${PLATAFORMA_CONFIG.chavePix})`;
+
+    function entrarMaster() {
+      const digitada = document.getElementById('inputSenhaMaster').value.trim();
+      if (digitada !== SENHA_MASTER) {
+        return alert('Senha master incorreta.');
+      }
+      document.getElementById('telaLoginMaster').classList.add('hidden');
+      document.getElementById('painelMaster').classList.remove('hidden');
+      carregarDadosMaster();
+    }
+
+    function sairMaster() {
+      document.getElementById('painelMaster').classList.add('hidden');
+      document.getElementById('telaLoginMaster').classList.remove('hidden');
+      document.getElementById('inputSenhaMaster').value = '';
+    }
+
+    function mudarAbaMaster(aba) {
+      document.querySelectorAll('.sec-master').forEach(el => el.classList.add('hidden'));
+      document.getElementById('sec-' + aba).classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('border-emerald-400', 'text-white');
+        btn.classList.add('border-transparent', 'text-blue-200');
+      });
+      const ativo = document.getElementById('tab-' + aba);
+      ativo.classList.add('border-emerald-400', 'text-white');
+      ativo.classList.remove('border-transparent', 'text-blue-200');
+    }
+
+    function alternarTipoPeriodo() {
+      const tipo = document.getElementById('filtroTipoPeriodo').value;
+      document.getElementById('wrapMesRef').classList.toggle('hidden', tipo === 'todos');
+      renderizarTudo();
+    }
+
+    // Busca todas as lojas e todos os pedidos entregues e pagos no Supabase
+    async function carregarDadosMaster() {
+      const [resLojas, resPedidos] = await Promise.all([
+        supabaseClient.from('lojas').select('*').order('nome'),
+        supabaseClient
+          .from('pedidos')
+          .select('*')
+          .eq('status', 'entregue')
+          .eq('pago', true)
+          .order('created_at', { ascending: false })
+      ]);
+
+      if (resLojas.error || resPedidos.error) {
+        return alert('Erro ao carregar dados do Supabase.');
+      }
+
+      todasLojas = resLojas.data || [];
+      todosPedidosPagos = resPedidos.data || [];
+
+      preencherSelectLojas();
+      renderizarTudo();
+      renderizarTabelaLojasMaster();
+    }
+
+    function preencherSelectLojas() {
+      const sel = document.getElementById('filtroLojaExtrato');
+      const valorAtual = sel.value;
+      sel.innerHTML = '<option value="">Todas as lojas</option>' +
+        todasLojas.map(l => `<option value="${l.id}">${l.nome}</option>`).join('');
+      sel.value = valorAtual;
+    }
+
+    function obterPedidosNoPeriodo() {
+      const tipo = document.getElementById('filtroTipoPeriodo').value;
+      if (tipo === 'todos') return todosPedidosPagos;
+      const mes = document.getElementById('masterMesRef').value;
+      return todosPedidosPagos.filter(p => p.created_at.startsWith(mes));
+    }
+
+    function obterLabelPeriodo() {
+      const tipo = document.getElementById('filtroTipoPeriodo').value;
+      if (tipo === 'todos') return 'Todo o Período';
+      const mes = document.getElementById('masterMesRef').value;
+      return mes.split('-').reverse().join('/');
+    }
+
+    function nomeLojaPorId(id) {
+      const l = todasLojas.find(item => item.id === id);
+      return l ? l.nome : 'Loja removida';
+    }
+
+    function renderizarTudo() {
+      const pedidos = obterPedidosNoPeriodo();
+
+      const totalVendas = pedidos.reduce((acc, p) => acc + Number(p.total || 0), 0);
+      const totalPendente = pedidos.filter(p => !p.comissao_paga).reduce((acc, p) => acc + Number(p.valor_comissao || 0), 0);
+      const totalQuitado = pedidos.filter(p => p.comissao_paga).reduce((acc, p) => acc + Number(p.valor_comissao || 0), 0);
+
+      document.getElementById('kpiPendente').textContent = formatarMoeda(totalPendente);
+      document.getElementById('kpiQuitado').textContent = formatarMoeda(totalQuitado);
+      document.getElementById('kpiVendas').textContent = formatarMoeda(totalVendas);
+      document.getElementById('kpiQtd').textContent = `${pedidos.length} / ${todasLojas.length}`;
+
+      renderizarResumoPorLoja(pedidos);
+      renderizarExtrato();
+    }
+
+    function renderizarResumoPorLoja(pedidos) {
+      const tbody = document.getElementById('tabelaResumoLojas');
+      if (!todasLojas.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-500">Nenhuma loja cadastrada.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = todasLojas.map(loja => {
+        const daLoja = pedidos.filter(p => p.loja_id === loja.id);
+        const vendas = daLoja.reduce((acc, p) => acc + Number(p.total || 0), 0);
+        const pendente = daLoja.filter(p => !p.comissao_paga).reduce((acc, p) => acc + Number(p.valor_comissao || 0), 0);
+        const quitado = daLoja.filter(p => p.comissao_paga).reduce((acc, p) => acc + Number(p.valor_comissao || 0), 0);
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="p-3">
+              <p class="font-bold text-blue-900">${loja.nome}</p>
+              <span class="text-[11px] ${loja.aberta ? 'text-emerald-700' : 'text-red-600'}">${loja.aberta ? 'Aberta' : 'Fechada'}</span>
+            </td>
+            <td class="p-3 text-center font-semibold">${daLoja.length}</td>
+            <td class="p-3 text-right">${formatarMoeda(vendas)}</td>
+            <td class="p-3 text-right font-bold ${pendente > 0 ? 'text-red-600' : 'text-slate-400'}">${formatarMoeda(pendente)}</td>
+            <td class="p-3 text-right font-semibold text-emerald-700">${formatarMoeda(quitado)}</td>
+            <td class="p-3 text-right">
+              <div class="flex justify-end flex-wrap gap-1.5">
+                <button onclick="filtrarPorLoja('${loja.id}')" class="text-xs px-2.5 py-1 rounded border border-slate-300 hover:bg-slate-100">
+                  Extrato
+                </button>
+                ${pendente > 0 ? `
+                  <button onclick="abrirGuiaLoja('${loja.id}')" class="text-xs px-2.5 py-1 rounded bg-blue-900 hover:bg-blue-800 text-white font-semibold">
+                    Guia Pix
+                  </button>
+                  <button onclick="quitarLojaPeriodo('${loja.id}')" class="text-xs px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">
+                    Quitar
+                  </button>
+                ` : '<span class="text-xs text-slate-400 py-1 px-2">Em dia</span>'}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function filtrarPorLoja(lojaId) {
+      document.getElementById('filtroLojaExtrato').value = lojaId;
+      renderizarExtrato();
+      document.getElementById('tabelaExtratoMaster').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function renderizarExtrato() {
+      const lojaId = document.getElementById('filtroLojaExtrato').value;
+      const situacao = document.getElementById('filtroSituacaoExtrato').value;
+
+      const filtrados = obterPedidosNoPeriodo().filter(p => {
+        const bateLoja = !lojaId || p.loja_id === lojaId;
+        const bateSit = !situacao || (situacao === 'pendente' ? !p.comissao_paga : p.comissao_paga);
+        return bateLoja && bateSit;
+      });
+
+      document.getElementById('contadorExtrato').textContent = `${filtrados.length} registro(s)`;
+
+      const tbody = document.getElementById('tabelaExtratoMaster');
+      if (!filtrados.length) {
+        tbody.innerHTML = '<tr><td colspan="8" class="p-4 text-center text-slate-500">Nenhum pedido pago encontrado para este filtro.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtrados.map(p => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-3 text-xs">${new Date(p.created_at).toLocaleDateString('pt-BR')}</td>
+          <td class="p-3 text-xs font-semibold text-blue-900">${nomeLojaPorId(p.loja_id)}</td>
+          <td class="p-3 font-bold">#${p.id}</td>
+          <td class="p-3">${p.cliente_nome}</td>
+          <td class="p-3 text-right">${formatarMoeda(p.total)}</td>
+          <td class="p-3 text-right font-bold text-emerald-700">${formatarMoeda(p.valor_comissao)}</td>
+          <td class="p-3 text-center text-xs">
+            <span class="px-2 py-0.5 rounded-full font-bold ${p.comissao_paga ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">
+              ${p.comissao_paga ? 'Quitado' : 'Pendente'}
+            </span>
+          </td>
+          <td class="p-3 text-right">
+            <button onclick="alternarQuitacaoPedido(${p.id}, ${!p.comissao_paga})" class="text-xs font-semibold text-blue-900 hover:underline">
+              ${p.comissao_paga ? 'Desmarcar' : 'Marcar Quitado'}
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function alternarQuitacaoPedido(pedidoId, novoStatus) {
+      const { error } = await supabaseClient
+        .from('pedidos')
+        .update({ comissao_paga: novoStatus })
+        .eq('id', pedidoId);
+      if (error) return alert('Erro ao atualizar comissão.');
+      await carregarDadosMaster();
+    }
+
+    async function quitarLojaPeriodo(lojaId) {
+      const pendentes = obterPedidosNoPeriodo().filter(p => p.loja_id === lojaId && !p.comissao_paga);
+      if (!pendentes.length) return;
+      const total = pendentes.reduce((acc, p) => acc + Number(p.valor_comissao || 0), 0);
+
+      if (!confirm(`Confirmar o recebimento de ${formatarMoeda(total)} (${pendentes.length} pedido(s)) da loja "${nomeLojaPorId(lojaId)}"?`)) return;
+
+      const ids = pendentes.map(p => p.id);
+      const { error } = await supabaseClient.from('pedidos').update({ comissao_paga: true }).in('id', ids);
+      if (error) return alert('Erro ao quitar pedidos: ' + error.message);
+
+      await carregarDadosMaster();
+    }
+
+    // ==================================================
+    // GUIA DE PAGAMENTO PIX (POR LOJA OU CONSOLIDADA)
+    // ==================================================
+    function abrirGuiaLoja(lojaId) {
+      const pendentes = obterPedidosNoPeriodo().filter(p => p.loja_id === lojaId && !p.comissao_paga);
+      if (!pendentes.length) return alert('Esta loja não possui pendências neste período.');
+      montarModalGuia(nomeLojaPorId(lojaId), pendentes, false);
+    }
+
+    function abrirGuiaConsolidada() {
+      const pendentes = obterPedidosNoPeriodo().filter(p => !p.comissao_paga);
+      if (!pendentes.length) return alert('Não há comissões pendentes neste período.');
+      montarModalGuia('Todas as Lojas (Consolidado)', pendentes, true);
+    }
+
+    function montarModalGuia(nomeEstabelecimento, listaPendentes, mostrarNomeLoja) {
+      const periodo = obterLabelPeriodo();
+      const base = listaPendentes.reduce((acc, p) => acc + Number(p.total || 0), 0);
+      const total10 = listaPendentes.reduce((acc, p) => acc + Number(p.valor_comissao || 0), 0);
+
+      document.getElementById('guiaLoja').textContent = nomeEstabelecimento;
+      document.getElementById('guiaPeriodo').textContent = periodo;
+      document.getElementById('guiaEmissao').textContent = new Date().toLocaleDateString('pt-BR');
+      document.getElementById('guiaQtd').textContent = listaPendentes.length;
+      document.getElementById('guiaBase').textContent = formatarMoeda(base);
+      document.getElementById('guiaTotal').textContent = formatarMoeda(total10);
+      document.getElementById('guiaPix').textContent = PLATAFORMA_CONFIG.chavePix;
+      document.getElementById('guiaFavorecido').textContent = PLATAFORMA_CONFIG.beneficiario;
+
+      document.getElementById('guiaTabela').innerHTML = listaPendentes.map(p => `
+        <tr>
+          <td class="border p-1.5">${new Date(p.created_at).toLocaleDateString('pt-BR')}</td>
+          <td class="border p-1.5">${mostrarNomeLoja ? nomeLojaPorId(p.loja_id) + ' - ' : ''}#${p.id}</td>
+          <td class="border p-1.5">${p.cliente_nome}</td>
+          <td class="border p-1.5 text-right">${formatarMoeda(p.total)}</td>
+          <td class="border p-1.5 text-right font-bold">${formatarMoeda(p.valor_comissao)}</td>
+        </tr>
+      `).join('');
+
+      textoCobrancaAtual = `Olá! Segue o fechamento dos pedidos do sistema de delivery (*${nomeEstabelecimento}* - Ref.: ${periodo}):\n\n` +
+        `- Pedidos entregues e pagos: ${listaPendentes.length}\n` +
+        `- Base de vendas: ${formatarMoeda(base)}\n` +
+        `- *Repasse (10%): ${formatarMoeda(total10)}*\n\n` +
+        `*Dados para PIX:*\n` +
+        `Chave CPF: ${PLATAFORMA_CONFIG.chavePix}\n` +
+        `Favorecido: ${PLATAFORMA_CONFIG.beneficiario}`;
+
+      document.getElementById('modalGuiaMaster').classList.remove('hidden');
+    }
+
+    function copiarResumoGuia() {
+      navigator.clipboard.writeText(textoCobrancaAtual);
+      alert('Texto de cobrança com chave Pix copiado! Basta colar no WhatsApp do lojista.');
+    }
+
+    // ==================================================
+    // ABA 2: GERENCIAR LOJAS
+    // ==================================================
+    function renderizarTabelaLojasMaster() {
+      const tbody = document.getElementById('tabelaLojasMaster');
+      if (!todasLojas.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-slate-500">Nenhuma loja cadastrada.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = todasLojas.map(l => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-3 font-bold text-blue-900">${l.nome}</td>
+          <td class="p-3 text-xs text-slate-600">${l.horario_funcionamento || '-'}</td>
+          <td class="p-3 font-mono text-xs">${l.senha_acesso || '-'}</td>
+          <td class="p-3 text-xs">
+            <span class="px-2 py-0.5 rounded-full font-bold ${l.aberta ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">
+              ${l.aberta ? 'Aberta' : 'Fechada'}
+            </span>
+          </td>
+          <td class="p-3 text-right">
+            <button onclick='abrirModalLoja(${JSON.stringify(l).replace(/'/g, "&#39;")})' class="text-xs font-semibold text-blue-900 hover:underline">
+              Editar
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function abrirModalLoja(loja = null) {
+      document.getElementById('tituloModalLoja').textContent = loja ? 'Editar Loja' : 'Cadastrar Nova Loja';
+      document.getElementById('editLojaId').value = loja ? loja.id : '';
+      document.getElementById('editLojaNome').value = loja ? loja.nome : '';
+      document.getElementById('editLojaHorario').value = loja ? (loja.horario_funcionamento || '') : 'Seg a Dom: 18h às 23h';
+      document.getElementById('editLojaSenha').value = loja ? (loja.senha_acesso || '') : '';
+      document.getElementById('editLojaAberta').value = loja ? String(loja.aberta) : 'true';
+      document.getElementById('modalLojaMaster').classList.remove('hidden');
+    }
+
+    async function salvarLojaMaster() {
+      const id = document.getElementById('editLojaId').value;
+      const nome = document.getElementById('editLojaNome').value.trim();
+      const horario_funcionamento = document.getElementById('editLojaHorario').value.trim();
+      const senha_acesso = document.getElementById('editLojaSenha').value.trim();
+      const aberta = document.getElementById('editLojaAberta').value === 'true';
+
+      if (!nome || !senha_acesso) return alert('Informe o nome da loja e a senha de acesso.');
+
+      const payload = { nome, horario_funcionamento, senha_acesso, aberta };
+      const res = id
+        ? await supabaseClient.from('lojas').update(payload).eq('id', id)
+        : await supabaseClient.from('lojas').insert([payload]);
+
+      if (res.error) return alert('Erro ao salvar loja: ' + res.error.message);
+
+      fecharModal('modalLojaMaster');
+      await carregarDadosMaster();
+    }
+
+    function fecharModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+  </script>
+</body>
+</html>

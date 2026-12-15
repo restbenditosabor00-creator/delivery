@@ -43,16 +43,10 @@
         </div>
         <div>
           <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Senha de Acesso</label>
-          <input id="loginSenha" type="password" placeholder="Padrão inicial: 1234" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm">
+          <input id="loginSenha" type="password" onkeydown="if(event.key==='Enter') fazerLogin()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm">
         </div>
         <button onclick="fazerLogin()" class="w-full bg-blue-900 hover:bg-blue-800 text-white font-bold py-2.5 rounded-lg">
           Entrar no Painel
-        </button>
-      </div>
-
-      <div class="mt-6 pt-4 border-t border-slate-200 text-center">
-        <button onclick="abrirModalNovaLoja()" class="text-xs text-emerald-700 font-semibold hover:underline">
-          + Cadastrar Nova Loja no Sistema
         </button>
       </div>
     </div>
@@ -89,6 +83,17 @@
     </header>
 
     <main class="max-w-6xl mx-auto p-4">
+
+      <!-- ALERTA DE SUSPENSÃO (EXIBIDO QUANDO ATIVADO PELO MASTER) -->
+      <div id="alertaSuspensaoGestor" class="hidden mb-4 bg-red-50 border-2 border-red-500 text-red-900 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p id="alertaSuspensaoTitulo" class="font-bold text-sm uppercase"></p>
+          <p id="alertaSuspensaoTexto" class="text-xs mt-1"></p>
+        </div>
+        <button onclick="mudarAbaPrincipal('financeiro')" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-4 py-2 rounded-lg">
+          Ver Financeiro (10%)
+        </button>
+      </div>
 
       <!-- ================================================== -->
       <!-- ABA 1: GESTÃO DE PEDIDOS (COM SUB-ABAS DE STATUS)  -->
@@ -438,20 +443,6 @@
     </div>
   </div>
 
-  <!-- MODAL: CADASTRAR NOVA LOJA -->
-  <div id="modalNovaLoja" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-3">
-    <div class="bg-white w-full max-w-sm rounded-xl p-5 space-y-3">
-      <h3 class="font-bold text-lg text-blue-900">Cadastrar Nova Loja</h3>
-      <input id="novaLojaNome" type="text" placeholder="Nome do restaurante" class="w-full border rounded-lg p-2.5 text-sm">
-      <input id="novaLojaHorario" type="text" placeholder="Horário (Ex: 18h às 23h)" class="w-full border rounded-lg p-2.5 text-sm">
-      <input id="novaLojaSenha" type="text" placeholder="Senha de acesso do gestor" class="w-full border rounded-lg p-2.5 text-sm">
-      <div class="flex justify-end gap-2 pt-2">
-        <button onclick="fecharModal('modalNovaLoja')" class="px-3 py-2 text-sm border rounded-lg">Cancelar</button>
-        <button onclick="criarNovaLoja()" class="px-4 py-2 text-sm bg-emerald-600 text-white font-bold rounded-lg">Criar Loja</button>
-      </div>
-    </div>
-  </div>
-
   <script>
     // Variáveis globais de estado
     let lojasDisponiveis = [];
@@ -497,7 +488,7 @@
         liberarAudioTablet();
         if (!audioCtx) return;
         const agora = audioCtx.currentTime;
-        // Dois bips curtos e agradáveis para chamar atenção no balcão/tablet
+        // Dois bips curtos para chamar atenção no balcão/tablet
         [0, 0.25].forEach((atraso, idx) => {
           const osc = audioCtx.createOscillator();
           const ganho = audioCtx.createGain();
@@ -544,6 +535,7 @@
     function iniciarPainel() {
       atualizarCabecalhoLoja();
       preencherFormularioConfig();
+      verificarAlertaSuspensao();
 
       const hoje = new Date();
       const mesAtual = hoje.toISOString().slice(0, 7);
@@ -557,8 +549,48 @@
       // Verificação periódica de segurança (15s) para tablets com Wi-Fi instável
       if (intervaloChecagem) clearInterval(intervaloChecagem);
       intervaloChecagem = setInterval(() => {
-        if (lojaLogada) carregarPedidos();
+        if (lojaLogada) {
+          carregarPedidos();
+          atualizarStatusSuspensaoLoja();
+        }
       }, 15000);
+    }
+
+    async function atualizarStatusSuspensaoLoja() {
+      if (!lojaLogada) return;
+      const { data } = await supabaseClient
+        .from('lojas')
+        .select('suspensao_em, aberta')
+        .eq('id', lojaLogada.id)
+        .single();
+      if (data) {
+        lojaLogada.suspensao_em = data.suspensao_em;
+        lojaLogada.aberta = data.aberta;
+        atualizarCabecalhoLoja();
+        verificarAlertaSuspensao();
+      }
+    }
+
+    function verificarAlertaSuspensao() {
+      const box = document.getElementById('alertaSuspensaoGestor');
+      if (!lojaLogada || !lojaLogada.suspensao_em) {
+        box.classList.add('hidden');
+        return;
+      }
+
+      const limite = new Date(lojaLogada.suspensao_em);
+      const agora = new Date();
+      const dataBr = limite.toLocaleDateString('pt-BR');
+      const diasRestantes = Math.ceil((limite - agora) / (1000 * 60 * 60 * 24));
+
+      box.classList.remove('hidden');
+      if (agora >= limite) {
+        document.getElementById('alertaSuspensaoTitulo').textContent = 'Loja Suspensa por Falta de Repasse (10%)';
+        document.getElementById('alertaSuspensaoTexto').textContent = `O prazo de 7 dias encerrou em ${dataBr}. Regularize o repasse dos 10% para reativar a loja automaticamente.`;
+      } else {
+        document.getElementById('alertaSuspensaoTitulo').textContent = `Aviso de Suspensão - Restam ${diasRestantes} dia(s)`;
+        document.getElementById('alertaSuspensaoTexto').textContent = `Sua loja será suspensa em ${dataBr} por falta de repasse dos 10%. Efetue o pagamento via Pix na aba Financeiro (10%) para cancelar a suspensão automaticamente.`;
+      }
     }
 
     function atualizarCabecalhoLoja() {
@@ -1245,6 +1277,7 @@
       await supabaseClient.from('pedidos').update({ comissao_paga: status }).eq('id', id);
       await carregarPedidos();
       carregarFinanceiro();
+      await atualizarStatusSuspensaoLoja();
     }
 
     async function marcarTodasComissoesPagas() {
@@ -1255,6 +1288,7 @@
       await supabaseClient.from('pedidos').update({ comissao_paga: true }).in('id', ids);
       await carregarPedidos();
       carregarFinanceiro();
+      await atualizarStatusSuspensaoLoja();
     }
 
     function abrirGuiaPagamento() {
@@ -1292,7 +1326,7 @@
     }
 
     // ==================================================
-    // CONFIGURAÇÕES E CADASTRO DE LOJA
+    // CONFIGURAÇÕES DA LOJA
     // ==================================================
     function preencherFormularioConfig() {
       document.getElementById('cfgNome').value = lojaLogada.nome || '';
@@ -1313,24 +1347,6 @@
       Object.assign(lojaLogada, payload);
       atualizarCabecalhoLoja();
       alert('Configurações salvas com sucesso!');
-    }
-
-    function abrirModalNovaLoja() {
-      document.getElementById('modalNovaLoja').classList.remove('hidden');
-    }
-
-    async function criarNovaLoja() {
-      const nome = document.getElementById('novaLojaNome').value.trim();
-      const horario_funcionamento = document.getElementById('novaLojaHorario').value.trim() || '18:00 às 23:00';
-      const senha_acesso = document.getElementById('novaLojaSenha').value.trim() || '1234';
-      if (!nome) return alert('Informe o nome da loja.');
-
-      const { error } = await supabaseClient.from('lojas').insert([{ nome, horario_funcionamento, senha_acesso, aberta: true }]);
-      if (error) return alert('Erro ao criar loja: ' + error.message);
-
-      fecharModal('modalNovaLoja');
-      await carregarLojasLogin();
-      alert('Loja cadastrada! Selecione ela na lista para entrar.');
     }
 
     // Atualização em tempo real quando chegar novo pedido

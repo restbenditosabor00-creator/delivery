@@ -291,6 +291,50 @@
     </main>
   </div>
 
+  <!-- POP-UP DE NOVO PEDIDO (OTIMIZADO PARA TABLET) -->
+  <div id="modalNovoPedido" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden border-4 border-emerald-500">
+      <div class="bg-emerald-600 text-white px-5 py-4 flex justify-between items-center">
+        <div>
+          <p class="text-xs font-bold uppercase tracking-wider text-emerald-100">Alerta de Delivery</p>
+          <h3 id="npTitulo" class="text-xl font-bold">Novo Pedido #0</h3>
+        </div>
+        <span id="npTipoBadge" class="bg-white text-emerald-800 text-xs font-bold px-3 py-1 rounded-full">ENTREGA</span>
+      </div>
+
+      <div class="p-5 space-y-3 text-sm max-h-[65vh] overflow-y-auto">
+        <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-1">
+          <p><strong>Cliente:</strong> <span id="npCliente"></span></p>
+          <p><strong>WhatsApp:</strong> <span id="npWhats"></span></p>
+          <p><strong>Endereço:</strong> <span id="npEndereco"></span></p>
+          <p class="text-blue-900 font-semibold pt-1"><strong>Pagamento:</strong> <span id="npPagamento"></span></p>
+        </div>
+
+        <div>
+          <p class="text-xs font-bold uppercase text-slate-500 mb-1.5">Itens do Pedido</p>
+          <ul id="npItens" class="divide-y border-y border-slate-200 py-1 text-sm"></ul>
+        </div>
+
+        <div class="flex justify-between items-center text-base font-bold text-blue-900 pt-1">
+          <span>Total do Pedido:</span>
+          <span id="npTotal" class="text-xl text-emerald-700">R$ 0,00</span>
+        </div>
+      </div>
+
+      <div class="bg-slate-50 px-5 py-4 border-t border-slate-200 flex flex-wrap gap-2">
+        <button onclick="imprimirPedidoPopup()" class="flex-1 bg-slate-800 hover:bg-slate-900 text-white font-bold py-3 px-4 rounded-xl text-sm">
+          Imprimir (58mm)
+        </button>
+        <button onclick="aprovarPedidoPopup()" class="flex-1 bg-blue-900 hover:bg-blue-800 text-white font-bold py-3 px-4 rounded-xl text-sm">
+          Aprovar Pedido
+        </button>
+        <button onclick="fecharPopupNovoPedido()" class="w-full sm:w-auto bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-3 px-4 rounded-xl text-sm">
+          Fechar
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: CADASTRAR / EDITAR ITEM DO CARDÁPIO -->
   <div id="modalProdutoGestor" class="hidden fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-3">
     <div class="bg-white w-full max-w-lg rounded-xl p-5 max-h-[92vh] overflow-y-auto">
@@ -416,6 +460,14 @@
     let statusAbaAtual = 'novo';
     let pedidosPendentesGuia = [];
 
+    // Controle de alerta de novos pedidos e áudio no tablet
+    let primeiraCargaPedidos = true;
+    let idsPedidosConhecidos = new Set();
+    let pedidoAtualPopup = null;
+    let intervaloChecagem = null;
+    let canalRealtime = null;
+    let audioCtx = null;
+
     // Ordem das abas de status (sem a etapa "embalando")
     const ORDEM_STATUS = ['novo', 'aprovado', 'preparando', 'em_rota', 'entregue', 'cancelado'];
 
@@ -433,6 +485,34 @@
       select.innerHTML = lojasDisponiveis.map(l => `<option value="${l.id}">${l.nome}</option>`).join('');
     }
 
+    function liberarAudioTablet() {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+      } catch (e) {}
+    }
+
+    function tocarAlertaNovoPedido() {
+      try {
+        liberarAudioTablet();
+        if (!audioCtx) return;
+        const agora = audioCtx.currentTime;
+        // Dois bips curtos e agradáveis para chamar atenção no balcão/tablet
+        [0, 0.25].forEach((atraso, idx) => {
+          const osc = audioCtx.createOscillator();
+          const ganho = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(idx === 0 ? 880 : 1174, agora + atraso);
+          ganho.gain.setValueAtTime(0.25, agora + atraso);
+          ganho.gain.exponentialRampToValueAtTime(0.001, agora + atraso + 0.22);
+          osc.connect(ganho);
+          ganho.connect(audioCtx.destination);
+          osc.start(agora + atraso);
+          osc.stop(agora + atraso + 0.22);
+        });
+      } catch (e) {}
+    }
+
     function fazerLogin() {
       const id = document.getElementById('loginLojaSelect').value;
       const senha = document.getElementById('loginSenha').value.trim();
@@ -441,7 +521,11 @@
       if (!loja) return alert('Selecione uma loja.');
       if (loja.senha_acesso !== senha) return alert('Senha incorreta.');
 
+      liberarAudioTablet();
       lojaLogada = loja;
+      primeiraCargaPedidos = true;
+      idsPedidosConhecidos = new Set();
+
       document.getElementById('telaLogin').classList.add('hidden');
       document.getElementById('painelGestor').classList.remove('hidden');
 
@@ -450,6 +534,8 @@
 
     function sairPainel() {
       lojaLogada = null;
+      if (intervaloChecagem) { clearInterval(intervaloChecagem); intervaloChecagem = null; }
+      if (canalRealtime) { supabaseClient.removeChannel(canalRealtime); canalRealtime = null; }
       document.getElementById('painelGestor').classList.add('hidden');
       document.getElementById('telaLogin').classList.remove('hidden');
       document.getElementById('loginSenha').value = '';
@@ -459,7 +545,6 @@
       atualizarCabecalhoLoja();
       preencherFormularioConfig();
 
-      // Define mês atual na aba financeira e vendas
       const hoje = new Date();
       const mesAtual = hoje.toISOString().slice(0, 7);
       document.getElementById('finMesRef').value = mesAtual;
@@ -468,6 +553,12 @@
       carregarPedidos();
       carregarCardapioGestor();
       ativarRealtimeGestor();
+
+      // Verificação periódica de segurança (15s) para tablets com Wi-Fi instável
+      if (intervaloChecagem) clearInterval(intervaloChecagem);
+      intervaloChecagem = setInterval(() => {
+        if (lojaLogada) carregarPedidos();
+      }, 15000);
     }
 
     function atualizarCabecalhoLoja() {
@@ -511,6 +602,151 @@
     }
 
     // ==================================================
+    // FORMATAÇÃO DE PAGAMENTO E TROCO
+    // ==================================================
+    function formatarTextoPagamento(p) {
+      let texto = p.forma_pagamento || 'Não informado';
+      if (p.forma_pagamento === 'Dinheiro') {
+        if (p.troco_para && Number(p.troco_para) > 0) {
+          const devolver = Number(p.troco_para) - Number(p.total);
+          texto += ` - Troco para ${formatarMoeda(p.troco_para)} (Devolver ${formatarMoeda(devolver)})`;
+        } else {
+          texto += ' (Sem troco)';
+        }
+      }
+      return texto;
+    }
+
+    // ==================================================
+    // IMPRESSÃO TÉRMICA 58MM (RAWBT ANDROID + FALLBACK PC)
+    // ==================================================
+    function removerAcentos(str) {
+      return String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
+
+    function linhaTraco() {
+      return '--------------------------------';
+    }
+
+    function imprimirPedido(pedidoId) {
+      const p = todosPedidos.find(item => item.id === pedidoId);
+      if (!p) return;
+
+      const dataHora = new Date(p.created_at).toLocaleString('pt-BR', {
+        day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
+      });
+
+      const linhas = [];
+      linhas.push(removerAcentos(lojaLogada.nome).toUpperCase());
+      linhas.push(linhaTraco());
+      linhas.push(`PEDIDO #${p.id} - ${dataHora}`);
+      linhas.push(`TIPO: ${p.tipo_entrega === 'entrega' ? 'ENTREGA' : 'RETIRADA NA LOJA'}`);
+      linhas.push(`CLIENTE: ${removerAcentos(p.cliente_nome)}`);
+      linhas.push(`WHATS: ${p.cliente_whatsapp}`);
+      if (p.tipo_entrega === 'entrega') {
+        linhas.push(`END: ${removerAcentos(p.endereco || '')}`);
+      }
+      linhas.push(linhaTraco());
+
+      (p.itens || []).forEach(i => {
+        const varTxt = i.variacao ? ` (${removerAcentos(i.variacao)})` : '';
+        linhas.push(`${i.qtd}x ${removerAcentos(i.nome)}${varTxt}`);
+        linhas.push(`   ${formatarMoeda(i.subtotal)}`);
+      });
+
+      linhas.push(linhaTraco());
+      linhas.push(`SUBTOTAL: ${formatarMoeda(p.subtotal)}`);
+      if (Number(p.taxa_entrega) > 0) {
+        linhas.push(`ENTREGA:  ${formatarMoeda(p.taxa_entrega)}`);
+      }
+      linhas.push(`TOTAL:    ${formatarMoeda(p.total)}`);
+      linhas.push(linhaTraco());
+      linhas.push(`PGTO: ${removerAcentos(p.forma_pagamento || 'Nao informado')}`);
+
+      if (p.forma_pagamento === 'Dinheiro') {
+        if (p.troco_para && Number(p.troco_para) > 0) {
+          const devolver = Number(p.troco_para) - Number(p.total);
+          linhas.push(`TROCO P/: ${formatarMoeda(p.troco_para)}`);
+          linhas.push(`DEVOLVER: ${formatarMoeda(devolver)}`);
+        } else {
+          linhas.push('TROCO: NAO PRECISA');
+        }
+      }
+
+      linhas.push(linhaTraco());
+      linhas.push('\n\n\n');
+
+      const textoCupom = linhas.join('\n');
+      const ehAndroid = /Android/i.test(navigator.userAgent);
+
+      if (ehAndroid) {
+        // Envia diretamente para o aplicativo RawBT no Android (58mm)
+        const base64 = btoa(unescape(encodeURIComponent(textoCupom)));
+        window.location.href = 'rawbt:base64,' + base64;
+      } else {
+        // Alternativa para impressão 58mm caso esteja acessando pelo computador
+        const janela = window.open('', '_blank', 'width=320,height=600');
+        janela.document.write(`
+          <html>
+            <head>
+              <title>Cupom Pedido #${p.id}</title>
+              <style>
+                @page { size: 58mm auto; margin: 2mm; }
+                body { font-family: monospace; font-size: 12px; line-height: 1.15; margin: 0; padding: 4px; width: 54mm; }
+                pre { margin: 0; white-space: pre-wrap; word-wrap: break-word; }
+              </style>
+            </head>
+            <body>
+              <pre>${textoCupom}</pre>
+              <script>window.onload = function(){ window.print(); window.close(); }<\/script>
+            </body>
+          </html>
+        `);
+        janela.document.close();
+      }
+    }
+
+    // ==================================================
+    // POP-UP DE NOVO PEDIDO NO TABLET
+    // ==================================================
+    function abrirPopupNovoPedido(p) {
+      pedidoAtualPopup = p;
+      document.getElementById('npTitulo').textContent = `Novo Pedido #${p.id}`;
+      document.getElementById('npTipoBadge').textContent = p.tipo_entrega === 'entrega' ? 'ENTREGA' : 'RETIRADA';
+      document.getElementById('npCliente').textContent = p.cliente_nome;
+      document.getElementById('npWhats').textContent = p.cliente_whatsapp;
+      document.getElementById('npEndereco').textContent = p.endereco || 'Retirada na loja';
+      document.getElementById('npPagamento').textContent = formatarTextoPagamento(p);
+      document.getElementById('npTotal').textContent = formatarMoeda(p.total);
+
+      document.getElementById('npItens').innerHTML = (p.itens || []).map(i => `
+        <li class="py-1.5 flex justify-between">
+          <span><strong>${i.qtd}x</strong> ${i.nome} ${i.variacao ? '(' + i.variacao + ')' : ''}</span>
+          <span class="font-semibold">${formatarMoeda(i.subtotal)}</span>
+        </li>
+      `).join('');
+
+      document.getElementById('modalNovoPedido').classList.remove('hidden');
+      tocarAlertaNovoPedido();
+    }
+
+    function fecharPopupNovoPedido() {
+      document.getElementById('modalNovoPedido').classList.add('hidden');
+      pedidoAtualPopup = null;
+    }
+
+    function imprimirPedidoPopup() {
+      if (pedidoAtualPopup) imprimirPedido(pedidoAtualPopup.id);
+    }
+
+    async function aprovarPedidoPopup() {
+      if (!pedidoAtualPopup) return;
+      const id = pedidoAtualPopup.id;
+      fecharPopupNovoPedido();
+      await alterarStatusPedido(id, 'aprovado');
+    }
+
+    // ==================================================
     // PEDIDOS, STATUS, PAGAMENTO/TROCO E WHATSAPP
     // ==================================================
     async function carregarPedidos() {
@@ -521,7 +757,23 @@
         .eq('loja_id', lojaLogada.id)
         .order('created_at', { ascending: false });
 
-      todosPedidos = data || [];
+      const listaNova = data || [];
+
+      // Identifica se entrou algum pedido novo após o carregamento inicial
+      if (primeiraCargaPedidos) {
+        listaNova.forEach(p => idsPedidosConhecidos.add(p.id));
+        primeiraCargaPedidos = false;
+      } else {
+        const recemChegados = listaNova.filter(p => !idsPedidosConhecidos.has(p.id));
+        recemChegados.forEach(p => idsPedidosConhecidos.add(p.id));
+        const novoParaAlertar = recemChegados.find(p => p.status === 'novo');
+        if (novoParaAlertar) {
+          todosPedidos = listaNova;
+          abrirPopupNovoPedido(novoParaAlertar);
+        }
+      }
+
+      todosPedidos = listaNova;
       renderizarSubAbasStatus();
       renderizarPedidosDoStatus();
     }
@@ -563,18 +815,9 @@
           </li>
         `).join('');
 
-        // Monta a informação de pagamento e troco escolhida pelo cliente
-        let textoPagamento = p.forma_pagamento || 'Não informado';
-        if (p.forma_pagamento === 'Dinheiro') {
-          if (p.troco_para && Number(p.troco_para) > 0) {
-            const devolver = Number(p.troco_para) - Number(p.total);
-            textoPagamento += ` - Troco para ${formatarMoeda(p.troco_para)} (Devolver ${formatarMoeda(devolver)})`;
-          } else {
-            textoPagamento += ' (Sem troco)';
-          }
-        }
+        const textoPagamento = formatarTextoPagamento(p);
 
-        // Botões de ação conforme o status atual (sem etapa "embalando")
+        // Botões de ação conforme o status atual
         let acoesHtml = '';
         if (p.status === 'novo') {
           acoesHtml = `
@@ -651,8 +894,11 @@
 
             <div>
               ${recebimentoHtml}
-              <div class="flex gap-2 mt-3">
+              <div class="flex flex-wrap gap-2 mt-3">
                 ${acoesHtml}
+                <button onclick="imprimirPedido(${p.id})" title="Imprimir na impressora térmica 58mm (RawBT)" class="px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-lg">
+                  Imprimir
+                </button>
                 <button onclick="abrirWhatsAppCliente(${p.id})" title="Enviar status no WhatsApp" class="px-3 py-2 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-bold rounded-lg">
                   WhatsApp
                 </button>
@@ -744,7 +990,6 @@
       document.getElementById('resPendentesBaixa').textContent = formatarMoeda(totalPendente);
       document.getElementById('resTotalComissao').textContent = formatarMoeda(totalComissao);
 
-      // Agrupar por forma de pagamento
       const porForma = {};
       pagos.forEach(p => {
         const f = p.forma_pagamento || 'Outros';
@@ -909,7 +1154,6 @@
 
       if (!nome) return alert('Informe o nome do produto.');
 
-      // Coletar variações preenchidas
       const variacoes = [];
       document.querySelectorAll('.linha-variacao').forEach(linha => {
         const sabor = linha.querySelector('.var-sabor').value.trim();
@@ -921,7 +1165,6 @@
       const btn = document.getElementById('btnSalvarProd');
       btn.disabled = true; btn.textContent = 'Salvando...';
 
-      // Upload da foto se selecionada
       if (arquivoFoto) {
         const ext = arquivoFoto.name.split('.').pop();
         const nomeArquivo = `${lojaLogada.id}/${Date.now()}.${ext}`;
@@ -956,7 +1199,7 @@
     // ABA FINANCEIRA (COMISSÃO 10% E GUIA PIX)
     // ==================================================
     function carregarFinanceiro() {
-      const mesRef = document.getElementById('finMesRef').value; // YYYY-MM
+      const mesRef = document.getElementById('finMesRef').value;
       const pagosDoMes = todosPedidos.filter(p =>
         p.status === 'entregue' && p.pago && p.created_at.startsWith(mesRef)
       );
@@ -1092,7 +1335,8 @@
 
     // Atualização em tempo real quando chegar novo pedido
     function ativarRealtimeGestor() {
-      supabaseClient.channel('pedidos-gestor-' + lojaLogada.id)
+      if (canalRealtime) supabaseClient.removeChannel(canalRealtime);
+      canalRealtime = supabaseClient.channel('pedidos-gestor-' + lojaLogada.id)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos', filter: `loja_id=eq.${lojaLogada.id}` }, () => {
           carregarPedidos();
         })

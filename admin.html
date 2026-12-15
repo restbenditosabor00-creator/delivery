@@ -210,6 +210,7 @@
             <thead class="bg-slate-50 border-b text-xs uppercase text-slate-500">
               <tr>
                 <th class="p-3">Nome da Loja</th>
+                <th class="p-3">WhatsApp</th>
                 <th class="p-3">Horário</th>
                 <th class="p-3">Senha do Gestor</th>
                 <th class="p-3">Status</th>
@@ -237,6 +238,10 @@
         <input id="editLojaNome" type="text" class="w-full border rounded-lg p-2.5 text-sm">
       </div>
       <div>
+        <label class="block text-xs font-bold uppercase text-slate-500 mb-1">WhatsApp da Loja (com DDD)</label>
+        <input id="editLojaWhats" type="tel" placeholder="Ex: 81999999999" class="w-full border rounded-lg p-2.5 text-sm">
+      </div>
+      <div>
         <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Horário de Funcionamento</label>
         <input id="editLojaHorario" type="text" placeholder="Ex: Seg a Dom: 18h às 23h" class="w-full border rounded-lg p-2.5 text-sm">
       </div>
@@ -245,7 +250,7 @@
         <input id="editLojaSenha" type="text" class="w-full border rounded-lg p-2.5 text-sm">
       </div>
       <div>
-        <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Status Inicial</label>
+        <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Status</label>
         <select id="editLojaAberta" class="w-full border rounded-lg p-2.5 text-sm bg-white">
           <option value="true">Aberta</option>
           <option value="false">Fechada</option>
@@ -328,7 +333,6 @@
     let todosPedidosPagos = [];
     let textoCobrancaAtual = '';
 
-    // Define o mês atual como padrão no filtro
     document.getElementById('masterMesRef').value = new Date().toISOString().slice(0, 7);
     document.getElementById('headerBeneficiario').textContent = `${PLATAFORMA_CONFIG.beneficiario} (${PLATAFORMA_CONFIG.chavePix})`;
 
@@ -367,7 +371,6 @@
       renderizarTudo();
     }
 
-    // Busca todas as lojas e todos os pedidos entregues e pagos no Supabase
     async function carregarDadosMaster() {
       const [resLojas, resPedidos] = await Promise.all([
         supabaseClient.from('lojas').select('*').order('nome'),
@@ -413,9 +416,30 @@
       return mes.split('-').reverse().join('/');
     }
 
+    function lojaPorId(id) {
+      return todasLojas.find(item => item.id === id);
+    }
+
     function nomeLojaPorId(id) {
-      const l = todasLojas.find(item => item.id === id);
+      const l = lojaPorId(id);
       return l ? l.nome : 'Loja removida';
+    }
+
+    function formatarFoneWhats(numero) {
+      const limpo = String(numero || '').replace(/\D/g, '');
+      if (!limpo) return '';
+      return limpo.startsWith('55') ? limpo : '55' + limpo;
+    }
+
+    function badgeSuspensao(loja) {
+      if (!loja.suspensao_em) return '';
+      const limite = new Date(loja.suspensao_em);
+      const hoje = new Date();
+      const dataBr = limite.toLocaleDateString('pt-BR');
+      if (hoje >= limite) {
+        return `<span class="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded bg-red-600 text-white">SUSPENSA (${dataBr})</span>`;
+      }
+      return `<span class="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300">AVISO SUSPENSÃO até ${dataBr}</span>`;
     }
 
     function renderizarTudo() {
@@ -452,6 +476,7 @@
             <td class="p-3">
               <p class="font-bold text-blue-900">${loja.nome}</p>
               <span class="text-[11px] ${loja.aberta ? 'text-emerald-700' : 'text-red-600'}">${loja.aberta ? 'Aberta' : 'Fechada'}</span>
+              <div>${badgeSuspensao(loja)}</div>
             </td>
             <td class="p-3 text-center font-semibold">${daLoja.length}</td>
             <td class="p-3 text-right">${formatarMoeda(vendas)}</td>
@@ -463,10 +488,13 @@
                   Extrato
                 </button>
                 ${pendente > 0 ? `
+                  <button onclick="enviarCobrancaWhatsApp('${loja.id}')" class="text-xs px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">
+                    Cobrar WhatsApp
+                  </button>
                   <button onclick="abrirGuiaLoja('${loja.id}')" class="text-xs px-2.5 py-1 rounded bg-blue-900 hover:bg-blue-800 text-white font-semibold">
                     Guia Pix
                   </button>
-                  <button onclick="quitarLojaPeriodo('${loja.id}')" class="text-xs px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">
+                  <button onclick="quitarLojaPeriodo('${loja.id}')" class="text-xs px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-900 text-white font-semibold">
                     Quitar
                   </button>
                 ` : '<span class="text-xs text-slate-400 py-1 px-2">Em dia</span>'}
@@ -515,7 +543,7 @@
             </span>
           </td>
           <td class="p-3 text-right">
-            <button onclick="alternarQuitacaoPedido(${p.id}, ${!p.comissao_paga})" class="text-xs font-semibold text-blue-900 hover:underline">
+            <button onclick="alternarQuitacaoPedido(${p.id}, '${p.loja_id}', ${!p.comissao_paga})" class="text-xs font-semibold text-blue-900 hover:underline">
               ${p.comissao_paga ? 'Desmarcar' : 'Marcar Quitado'}
             </button>
           </td>
@@ -523,12 +551,36 @@
       `).join('');
     }
 
-    async function alternarQuitacaoPedido(pedidoId, novoStatus) {
+    // Verifica se a loja zerou todas as pendências e cancela a suspensão automaticamente
+    async function verificarECancelarSuspensaoAutomatica(lojaId) {
+      const { data: restantes } = await supabaseClient
+        .from('pedidos')
+        .select('id')
+        .eq('loja_id', lojaId)
+        .eq('status', 'entregue')
+        .eq('pago', true)
+        .eq('comissao_paga', false)
+        .limit(1);
+
+      if (!restantes || restantes.length === 0) {
+        const loja = lojaPorId(lojaId);
+        if (loja && loja.suspensao_em) {
+          await supabaseClient.from('lojas').update({ suspensao_em: null }).eq('id', lojaId);
+          alert(`Pagamento confirmado! A suspensão da loja "${loja.nome}" foi cancelada automaticamente.`);
+        }
+      }
+    }
+
+    async function alternarQuitacaoPedido(pedidoId, lojaId, novoStatus) {
       const { error } = await supabaseClient
         .from('pedidos')
         .update({ comissao_paga: novoStatus })
         .eq('id', pedidoId);
       if (error) return alert('Erro ao atualizar comissão.');
+
+      if (novoStatus === true) {
+        await verificarECancelarSuspensaoAutomatica(lojaId);
+      }
       await carregarDadosMaster();
     }
 
@@ -543,6 +595,106 @@
       const { error } = await supabaseClient.from('pedidos').update({ comissao_paga: true }).in('id', ids);
       if (error) return alert('Erro ao quitar pedidos: ' + error.message);
 
+      await verificarECancelarSuspensaoAutomatica(lojaId);
+      await carregarDadosMaster();
+    }
+
+    // ==================================================
+    // COBRANÇA WHATSAPP, SUSPENSÃO (7 DIAS) E EXCLUSÃO
+    // ==================================================
+    function enviarCobrancaWhatsApp(lojaId) {
+      const loja = lojaPorId(lojaId);
+      if (!loja) return;
+      const fone = formatarFoneWhats(loja.whatsapp);
+      if (!fone) {
+        alert(`A loja "${loja.nome}" não possui WhatsApp cadastrado. Clique em "Editar" na aba Gerenciar Lojas para informar o número.`);
+        return;
+      }
+
+      const pendentes = obterPedidosNoPeriodo().filter(p => p.loja_id === lojaId && !p.comissao_paga);
+      if (!pendentes.length) {
+        return alert(`A loja "${loja.nome}" não possui comissões pendentes no período selecionado.`);
+      }
+
+      const periodo = obterLabelPeriodo();
+      const base = pendentes.reduce((acc, p) => acc + Number(p.total || 0), 0);
+      const total10 = pendentes.reduce((acc, p) => acc + Number(p.valor_comissao || 0), 0);
+
+      const msg = `Olá, *${loja.nome}*! Segue a cobrança do repasse mensal (10%) do sistema de delivery (Ref.: ${periodo}):\n\n` +
+        `- Pedidos entregues e pagos: ${pendentes.length}\n` +
+        `- Base de vendas: ${formatarMoeda(base)}\n` +
+        `- *Valor a pagar (10%): ${formatarMoeda(total10)}*\n\n` +
+        `*Dados para pagamento via PIX:*\n` +
+        `Chave CPF: ${PLATAFORMA_CONFIG.chavePix}\n` +
+        `Favorecido: ${PLATAFORMA_CONFIG.beneficiario}\n\n` +
+        `Assim que efetuar o pagamento, envie o comprovante por aqui para darmos baixa no sistema.`;
+
+      window.open(`https://wa.me/${fone}?text=${encodeURIComponent(msg)}`, '_blank');
+    }
+
+    async function suspenderLoja7Dias(lojaId) {
+      const loja = lojaPorId(lojaId);
+      if (!loja) return;
+
+      const fone = formatarFoneWhats(loja.whatsapp);
+      if (!fone) {
+        alert(`Cadastre o WhatsApp da loja "${loja.nome}" antes de enviar o aviso de suspensão.`);
+        return;
+      }
+
+      const dataLimite = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+      const dataBr = dataLimite.toLocaleDateString('pt-BR');
+
+      if (!confirm(`Ativar aviso de suspensão de 7 dias para "${loja.nome}" (prazo até ${dataBr}) e enviar a notificação no WhatsApp?`)) return;
+
+      const { error } = await supabaseClient
+        .from('lojas')
+        .update({ suspensao_em: dataLimite.toISOString() })
+        .eq('id', lojaId);
+
+      if (error) return alert('Erro ao registrar suspensão: ' + error.message);
+
+      // Soma pendência total da loja para incluir na mensagem
+      const pendentesTotais = todosPedidosPagos.filter(p => p.loja_id === lojaId && !p.comissao_paga);
+      const valorPendente = pendentesTotais.reduce((acc, p) => acc + Number(p.valor_comissao || 0), 0);
+
+      const msg = `AVISO IMPORTANTE - *${loja.nome}*\n\n` +
+        `Informamos que sua loja será *suspensa do sistema de delivery em 7 dias* (data limite: *${dataBr}*) devido à falta de repasse da taxa de 10% sobre as vendas.\n` +
+        (valorPendente > 0 ? `\nValor pendente acumulado: *${formatarMoeda(valorPendente)}*\n` : '\n') +
+        `\n*Dados para regularização via PIX:*\n` +
+        `Chave CPF: ${PLATAFORMA_CONFIG.chavePix}\n` +
+        `Favorecido: ${PLATAFORMA_CONFIG.beneficiario}\n\n` +
+        `Assim que o pagamento for confirmado, a suspensão será cancelada automaticamente.`;
+
+      window.open(`https://wa.me/${fone}?text=${encodeURIComponent(msg)}`, '_blank');
+      await carregarDadosMaster();
+    }
+
+    async function cancelarSuspensaoManual(lojaId) {
+      const loja = lojaPorId(lojaId);
+      if (!loja) return;
+      if (!confirm(`Cancelar a suspensão da loja "${loja.nome}" agora?`)) return;
+
+      const { error } = await supabaseClient
+        .from('lojas')
+        .update({ suspensao_em: null })
+        .eq('id', lojaId);
+
+      if (error) return alert('Erro ao cancelar suspensão: ' + error.message);
+      await carregarDadosMaster();
+    }
+
+    async function excluirLojaMaster(lojaId) {
+      const loja = lojaPorId(lojaId);
+      if (!loja) return;
+
+      if (!confirm(`ATENÇÃO: Deseja excluir permanentemente a loja "${loja.nome}"?\n\nIsso também apagará todo o cardápio e histórico de pedidos dela.`)) return;
+      if (!confirm(`Confirmação final: excluir "${loja.nome}" de forma definitiva?`)) return;
+
+      const { error } = await supabaseClient.from('lojas').delete().eq('id', lojaId);
+      if (error) return alert('Erro ao excluir loja: ' + error.message);
+
+      alert(`Loja "${loja.nome}" excluída com sucesso.`);
       await carregarDadosMaster();
     }
 
@@ -607,13 +759,17 @@
     function renderizarTabelaLojasMaster() {
       const tbody = document.getElementById('tabelaLojasMaster');
       if (!todasLojas.length) {
-        tbody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-slate-500">Nenhuma loja cadastrada.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-500">Nenhuma loja cadastrada.</td></tr>';
         return;
       }
 
       tbody.innerHTML = todasLojas.map(l => `
         <tr class="hover:bg-slate-50">
-          <td class="p-3 font-bold text-blue-900">${l.nome}</td>
+          <td class="p-3">
+            <p class="font-bold text-blue-900">${l.nome}</p>
+            <div>${badgeSuspensao(l)}</div>
+          </td>
+          <td class="p-3 text-xs font-mono">${l.whatsapp || '<span class="text-slate-400">Não cadastrado</span>'}</td>
           <td class="p-3 text-xs text-slate-600">${l.horario_funcionamento || '-'}</td>
           <td class="p-3 font-mono text-xs">${l.senha_acesso || '-'}</td>
           <td class="p-3 text-xs">
@@ -622,9 +778,26 @@
             </span>
           </td>
           <td class="p-3 text-right">
-            <button onclick='abrirModalLoja(${JSON.stringify(l).replace(/'/g, "&#39;")})' class="text-xs font-semibold text-blue-900 hover:underline">
-              Editar
-            </button>
+            <div class="flex justify-end flex-wrap gap-1.5">
+              <button onclick="enviarCobrancaWhatsApp('${l.id}')" class="text-xs px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">
+                Cobrar
+              </button>
+              ${l.suspensao_em ? `
+                <button onclick="cancelarSuspensaoManual('${l.id}')" class="text-xs px-2.5 py-1 rounded bg-blue-100 hover:bg-blue-200 text-blue-900 font-semibold">
+                  Remover Suspensão
+                </button>
+              ` : `
+                <button onclick="suspenderLoja7Dias('${l.id}')" class="text-xs px-2.5 py-1 rounded bg-amber-500 hover:bg-amber-600 text-white font-semibold">
+                  Suspender (7d)
+                </button>
+              `}
+              <button onclick='abrirModalLoja(${JSON.stringify(l).replace(/'/g, "&#39;")})' class="text-xs px-2.5 py-1 rounded border border-slate-300 hover:bg-slate-100 font-semibold text-blue-900">
+                Editar
+              </button>
+              <button onclick="excluirLojaMaster('${l.id}')" class="text-xs px-2.5 py-1 rounded bg-red-600 hover:bg-red-700 text-white font-semibold">
+                Excluir
+              </button>
+            </div>
           </td>
         </tr>
       `).join('');
@@ -634,6 +807,7 @@
       document.getElementById('tituloModalLoja').textContent = loja ? 'Editar Loja' : 'Cadastrar Nova Loja';
       document.getElementById('editLojaId').value = loja ? loja.id : '';
       document.getElementById('editLojaNome').value = loja ? loja.nome : '';
+      document.getElementById('editLojaWhats').value = loja ? (loja.whatsapp || '') : '';
       document.getElementById('editLojaHorario').value = loja ? (loja.horario_funcionamento || '') : 'Seg a Dom: 18h às 23h';
       document.getElementById('editLojaSenha').value = loja ? (loja.senha_acesso || '') : '';
       document.getElementById('editLojaAberta').value = loja ? String(loja.aberta) : 'true';
@@ -643,13 +817,14 @@
     async function salvarLojaMaster() {
       const id = document.getElementById('editLojaId').value;
       const nome = document.getElementById('editLojaNome').value.trim();
+      const whatsapp = document.getElementById('editLojaWhats').value.replace(/\D/g, '');
       const horario_funcionamento = document.getElementById('editLojaHorario').value.trim();
       const senha_acesso = document.getElementById('editLojaSenha').value.trim();
       const aberta = document.getElementById('editLojaAberta').value === 'true';
 
       if (!nome || !senha_acesso) return alert('Informe o nome da loja e a senha de acesso.');
 
-      const payload = { nome, horario_funcionamento, senha_acesso, aberta };
+      const payload = { nome, whatsapp, horario_funcionamento, senha_acesso, aberta };
       const res = id
         ? await supabaseClient.from('lojas').update(payload).eq('id', id)
         : await supabaseClient.from('lojas').insert([payload]);

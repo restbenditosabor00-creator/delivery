@@ -277,6 +277,10 @@
             <input id="cfgHorario" type="text" placeholder="Ex: Ter a Dom - 18h às 23h" class="w-full border rounded-lg p-2.5 text-sm">
           </div>
           <div>
+            <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Taxa de Entrega (R$)</label>
+            <input id="cfgTaxaEntrega" type="number" step="0.01" min="0" placeholder="Ex: 7.00 (use 0 para entrega grátis)" class="w-full border rounded-lg p-2.5 text-sm">
+          </div>
+          <div>
             <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Status da Loja</label>
             <select id="cfgAberta" class="w-full border rounded-lg p-2.5 text-sm bg-white">
               <option value="true">Aberta (Recebendo pedidos)</option>
@@ -1331,14 +1335,19 @@
     function preencherFormularioConfig() {
       document.getElementById('cfgNome').value = lojaLogada.nome || '';
       document.getElementById('cfgHorario').value = lojaLogada.horario_funcionamento || '';
+      document.getElementById('cfgTaxaEntrega').value = Number(lojaLogada.taxa_entrega ?? PLATAFORMA_CONFIG.taxaEntregaPadrao).toFixed(2);
       document.getElementById('cfgAberta').value = String(lojaLogada.aberta);
       document.getElementById('cfgSenha').value = lojaLogada.senha_acesso || '';
     }
 
     async function salvarConfiguracoesLoja() {
+      const taxaDigitada = Number(document.getElementById('cfgTaxaEntrega').value);
+      const taxa_entrega = isNaN(taxaDigitada) || taxaDigitada < 0 ? 0 : taxaDigitada;
+
       const payload = {
         nome: document.getElementById('cfgNome').value.trim(),
         horario_funcionamento: document.getElementById('cfgHorario').value.trim(),
+        taxa_entrega: taxa_entrega,
         aberta: document.getElementById('cfgAberta').value === 'true',
         senha_acesso: document.getElementById('cfgSenha').value.trim()
       };

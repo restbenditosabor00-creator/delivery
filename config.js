@@ -17,7 +17,6 @@ const STATUS_MAP = {
   novo: { label: 'Novos Pedidos', cor: 'bg-amber-100 text-amber-800', msg: 'Recebemos seu pedido! Aguardando avaliação do estabelecimento.' },
   aprovado: { label: 'Aprovado pelo estabelecimento', cor: 'bg-blue-100 text-blue-800', msg: 'Seu pedido foi APROVADO pelo estabelecimento!' },
   preparando: { label: 'Em preparação', cor: 'bg-indigo-100 text-indigo-800', msg: 'Seu pedido já está EM PREPARAÇÃO na cozinha.' },
-  embalando: { label: 'Embalando', cor: 'bg-purple-100 text-purple-800', msg: 'Seu pedido está pronto e está sendo EMBALADO.' },
   em_rota: { label: 'Em rota de entrega', cor: 'bg-sky-100 text-sky-800', msg: 'Saiu! Seu pedido está EM ROTA DE ENTREGA.' },
   entregue: { label: 'Entregue', cor: 'bg-emerald-100 text-emerald-800', msg: 'Pedido ENTREGUE! Obrigado pela preferência.' },
   cancelado: { label: 'Cancelado', cor: 'bg-red-100 text-red-800', msg: 'Infelizmente seu pedido foi CANCELADO. Entre em contato para mais detalhes.' }

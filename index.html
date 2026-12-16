@@ -109,7 +109,7 @@
           </label>
           <label class="border rounded-lg p-2.5 flex items-center gap-2 cursor-pointer text-sm">
             <input type="radio" name="tipoEntrega" value="entrega" onchange="atualizarResumoCheckout()">
-            <span>Entrega (R$ 7,00)</span>
+            <span id="labelTaxaEntrega">Entrega (R$ 7,00)</span>
           </label>
         </div>
       </div>
@@ -191,24 +191,39 @@
     // Carrega as lojas ao abrir a página
     carregarLojas();
 
+    function obterTaxaLoja(loja) {
+      if (!loja) return PLATAFORMA_CONFIG.taxaEntregaPadrao;
+      const valor = Number(loja.taxa_entrega ?? PLATAFORMA_CONFIG.taxaEntregaPadrao);
+      return isNaN(valor) || valor < 0 ? 0 : valor;
+    }
+
     async function carregarLojas() {
       const { data, error } = await supabaseClient.from('lojas').select('*').order('nome');
       const container = document.getElementById('listaLojas');
-      if (error || !data || !data.length) {
-        container.innerHTML = '<p class="text-sm text-slate-500">Nenhuma loja cadastrada.</p>';
+
+      const lojasAtivas = (data || []).filter(loja => !loja.suspensao_em || new Date() < new Date(loja.suspensao_em));
+
+      if (error || !lojasAtivas.length) {
+        container.innerHTML = '<p class="text-sm text-slate-500">Nenhuma loja disponível no momento.</p>';
         return;
       }
-      container.innerHTML = data.map(loja => `
-        <div onclick='abrirLoja(${JSON.stringify(loja).replace(/'/g, "&#39;")})' class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between cursor-pointer hover:border-blue-500 transition">
-          <div>
-            <h3 class="font-bold text-blue-900">${loja.nome}</h3>
-            <p class="text-xs text-slate-500 mt-0.5">${loja.horario_funcionamento || ''}</p>
+
+      container.innerHTML = lojasAtivas.map(loja => {
+        const taxa = obterTaxaLoja(loja);
+        const txtEntrega = taxa > 0 ? `Entrega: ${formatarMoeda(taxa)}` : 'Entrega: Grátis';
+        return `
+          <div onclick='abrirLoja(${JSON.stringify(loja).replace(/'/g, "&#39;")})' class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between cursor-pointer hover:border-blue-500 transition">
+            <div>
+              <h3 class="font-bold text-blue-900">${loja.nome}</h3>
+              <p class="text-xs text-slate-500 mt-0.5">${loja.horario_funcionamento || ''}</p>
+              <p class="text-xs text-emerald-700 font-medium mt-0.5">${txtEntrega}</p>
+            </div>
+            <span class="text-xs font-bold px-2.5 py-1 rounded-full ${loja.aberta ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">
+              ${loja.aberta ? 'ABERTA' : 'FECHADA'}
+            </span>
           </div>
-          <span class="text-xs font-bold px-2.5 py-1 rounded-full ${loja.aberta ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">
-            ${loja.aberta ? 'ABERTA' : 'FECHADA'}
-          </span>
-        </div>
-      `).join('');
+        `;
+      }).join('');
     }
 
     async function abrirLoja(loja) {
@@ -221,12 +236,15 @@
       document.getElementById('btnVoltarLojas').classList.remove('hidden');
       document.getElementById('tituloHeader').textContent = loja.nome;
 
+      const taxa = obterTaxaLoja(loja);
+      const textoTaxa = taxa > 0 ? formatarMoeda(taxa) : 'Grátis';
+
       document.getElementById('infoLoja').innerHTML = `
         <div class="flex justify-between items-center">
           <div>
             <h2 class="font-bold text-lg text-blue-900">${loja.nome}</h2>
-            <p class="text-xs text-slate-500">Horário: ${loja.horario_funcionamento}</p>
-            <p class="text-xs text-slate-500">Retirada: Grátis - Entrega: ${formatarMoeda(PLATAFORMA_CONFIG.taxaEntregaPadrao)}</p>
+            <p class="text-xs text-slate-500">Horário: ${loja.horario_funcionamento || ''}</p>
+            <p class="text-xs text-slate-500">Retirada: Grátis - Entrega: ${textoTaxa}</p>
           </div>
           <span class="text-xs font-bold px-3 py-1 rounded-full ${loja.aberta ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">
             ${loja.aberta ? 'ABERTA' : 'FECHADA'}
@@ -369,6 +387,10 @@
           </div>
         </div>
       `).join('');
+
+      const taxaLoja = obterTaxaLoja(lojaAtual);
+      document.getElementById('labelTaxaEntrega').textContent = taxaLoja > 0 ? `Entrega (${formatarMoeda(taxaLoja)})` : 'Entrega (Grátis)';
+
       atualizarResumoCheckout();
       alternarOpcoesDinheiro();
       document.getElementById('modalCheckout').classList.remove('hidden');
@@ -384,7 +406,8 @@
     function atualizarResumoCheckout() {
       const tipo = document.querySelector('input[name="tipoEntrega"]:checked').value;
       const campoEnd = document.getElementById('cliEndereco');
-      const taxa = tipo === 'entrega' ? PLATAFORMA_CONFIG.taxaEntregaPadrao : 0;
+      const taxaLoja = obterTaxaLoja(lojaAtual);
+      const taxa = tipo === 'entrega' ? taxaLoja : 0;
 
       if (tipo === 'entrega') campoEnd.classList.remove('hidden');
       else campoEnd.classList.add('hidden');
@@ -430,7 +453,8 @@
       if (tipo === 'entrega' && !endereco) return alert('Informe o endereço de entrega.');
 
       const subtotal = carrinho.reduce((acc, i) => acc + i.subtotal, 0);
-      const taxa = tipo === 'entrega' ? PLATAFORMA_CONFIG.taxaEntregaPadrao : 0;
+      const taxaLoja = obterTaxaLoja(lojaAtual);
+      const taxa = tipo === 'entrega' ? taxaLoja : 0;
       const totalPedido = subtotal + taxa;
 
       // Valida o troco se o cliente escolheu Dinheiro

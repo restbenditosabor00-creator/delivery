@@ -51,47 +51,64 @@ async function registrarServiceWorker() {
   }
 }
 
-// Solicita permissao e salva a inscricao Web Push no Supabase
+// Solicita permissao e salva a inscricao Web Push no Supabase (com tratamento de erros)
 async function ativarPushNativo({ tipo = 'cliente', whatsapp = null, loja_id = null } = {}) {
-  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
-    return { ok: false, motivo: 'Navegador sem suporte a notificações push. No iPhone, instale o app pela opção Adicionar à Tela de Início.' };
+  try {
+    if (!('Notification' in window)) {
+      return { ok: false, motivo: 'Este navegador não suporta notificações. No iPhone, instale pelo Safari (Adicionar à Tela de Início).' };
+    }
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+      return { ok: false, motivo: 'Service Worker ou Push indisponível neste aparelho.' };
+    }
+
+    // 1. Pede a permissao imediatamente dentro do clique do usuario
+    const permissao = await Notification.requestPermission();
+    if (permissao !== 'granted') {
+      return { ok: false, motivo: 'Permissão não concedida (status: ' + permissao + '). Verifique nas Configurações do celular em Aplicativos - Chrome/gaifu - Notificações.' };
+    }
+
+    // 2. Garante que o sw.js esta registrado (evita travar esperando ready)
+    let reg = await navigator.serviceWorker.getRegistration('/sw.js');
+    if (!reg) {
+      reg = await navigator.serviceWorker.register('/sw.js');
+    }
+    await navigator.serviceWorker.ready;
+
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+      });
+    }
+
+    const subJson = sub.toJSON();
+    if (!subJson || !subJson.keys || !subJson.keys.p256dh || !subJson.keys.auth) {
+      return { ok: false, motivo: 'Não foi possível ler as chaves da inscrição push do navegador.' };
+    }
+
+    const payload = {
+      endpoint: subJson.endpoint,
+      p256dh: subJson.keys.p256dh,
+      auth: subJson.keys.auth,
+      tipo: tipo,
+      whatsapp: whatsapp ? String(whatsapp).replace(/\D/g, '') : null,
+      loja_id: loja_id || null,
+      updated_at: new Date().toISOString()
+    };
+
+    const { error } = await supabaseClient
+      .from('push_subscriptions')
+      .upsert([payload], { onConflict: 'endpoint' });
+
+    if (error) {
+      return { ok: false, motivo: 'Erro ao salvar no Supabase: ' + error.message };
+    }
+
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, motivo: 'Erro ao ativar: ' + (err?.message || String(err)) };
   }
-
-  const permissao = await Notification.requestPermission();
-  if (permissao !== 'granted') {
-    return { ok: false, motivo: 'Permissão de notificação negada no aparelho.' };
-  }
-
-  const reg = await navigator.serviceWorker.ready;
-  let sub = await reg.pushManager.getSubscription();
-  if (!sub) {
-    sub = await reg.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
-    });
-  }
-
-  const subJson = sub.toJSON();
-  const payload = {
-    endpoint: subJson.endpoint,
-    p256dh: subJson.keys.p256dh,
-    auth: subJson.keys.auth,
-    tipo: tipo,
-    whatsapp: whatsapp ? String(whatsapp).replace(/\D/g, '') : null,
-    loja_id: loja_id || null,
-    updated_at: new Date().toISOString()
-  };
-
-  const { error } = await supabaseClient
-    .from('push_subscriptions')
-    .upsert([payload], { onConflict: 'endpoint' });
-
-  if (error) {
-    console.warn('Erro ao salvar inscricao push:', error.message);
-    return { ok: false, motivo: error.message };
-  }
-
-  return { ok: true };
 }
 
 // Atualiza silenciosamente o vinculo da inscricao push (caso ja tenha permissao)

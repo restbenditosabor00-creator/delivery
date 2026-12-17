@@ -30,7 +30,7 @@
     };
   </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js"></script>
+  <script src="config.js?v=3"></script>
   <style>
     /* Configuracao de impressao A4 exclusiva para a Guia de Pagamento */
     @media print {
@@ -876,10 +876,7 @@
 
         let acoesHtml = '';
         if (p.status === 'novo') {
-          acoesHtml = `
-            <button onclick="alterarStatusPedido(${p.id}, 'aprovado')" class="flex-1 bg-gaifu-blue hover:bg-gaifu-dark text-white text-xs font-bold py-2 rounded-lg">Aprovar Pedido</button>
-            <button onclick="alterarStatusPedido(${p.id}, 'cancelado')" class="px-3 bg-red-100 hover:bg-red-200 text-red-700 text-xs font-bold py-2 rounded-lg">Cancelar</button>
-          `;
+          acoesHtml = `<button onclick="alterarStatusPedido(${p.id}, 'aprovado')" class="flex-1 bg-gaifu-blue hover:bg-gaifu-dark text-white text-xs font-bold py-2 rounded-lg">Aprovar Pedido</button>`;
         } else if (p.status === 'aprovado') {
           acoesHtml = `<button onclick="alterarStatusPedido(${p.id}, 'preparando')" class="flex-1 bg-gaifu-blue hover:bg-gaifu-dark text-white text-xs font-bold py-2 rounded-lg">Mover para: Em preparação</button>`;
         } else if (p.status === 'preparando') {
@@ -888,6 +885,15 @@
           acoesHtml = `<button onclick="alterarStatusPedido(${p.id}, '${prox}')" class="flex-1 bg-gaifu-blue hover:bg-gaifu-dark text-white text-xs font-bold py-2 rounded-lg">${labelProx}</button>`;
         } else if (p.status === 'em_rota') {
           acoesHtml = `<button onclick="alterarStatusPedido(${p.id}, 'entregue')" class="flex-1 bg-gaifu-yellow hover:bg-gaifu-yellowDark text-gaifu-blue text-xs font-bold py-2 rounded-lg">Confirmar Entrega</button>`;
+        }
+
+        // Botao Cancelar disponivel apenas ate a etapa "Em preparacao"
+        if (['novo', 'aprovado', 'preparando'].includes(p.status)) {
+          acoesHtml += `
+            <button onclick="cancelarPedido(${p.id})" class="px-3 bg-red-100 hover:bg-red-200 text-red-700 text-xs font-bold py-2 rounded-lg">
+              Cancelar
+            </button>
+          `;
         }
 
         let recebimentoHtml = '';
@@ -962,6 +968,39 @@
           </div>
         `;
       }).join('');
+    }
+
+    // Cancela o pedido (somente ate a etapa "Em preparacao") com confirmacao e push para o cliente
+    async function cancelarPedido(pedidoId) {
+      const pedido = todosPedidos.find(p => p.id === pedidoId);
+      if (!pedido) return;
+      if (!['novo', 'aprovado', 'preparando'].includes(pedido.status)) {
+        return alert('Este pedido não pode mais ser cancelado nesta etapa.');
+      }
+
+      const confirmar = confirm(`Deseja realmente cancelar o Pedido #${pedidoId}? O cliente será notificado.`);
+      if (!confirmar) return;
+
+      const { error } = await supabaseClient
+        .from('pedidos')
+        .update({ status: 'cancelado' })
+        .eq('id', pedidoId)
+        .in('status', ['novo', 'aprovado', 'preparando']);
+
+      if (error) return alert('Erro ao cancelar pedido: ' + error.message);
+
+      if (pedido.cliente_whatsapp) {
+        const infoSt = STATUS_MAP.cancelado || { label: 'Cancelado', msg: 'Infelizmente seu pedido foi CANCELADO. Entre em contato para mais detalhes.' };
+        dispararPushEdge({
+          alvo: 'cliente_unico',
+          whatsapp: pedido.cliente_whatsapp,
+          title: `${lojaLogada.nome} - Pedido #${pedidoId}`,
+          body: `${infoSt.label}: ${infoSt.msg}`,
+          url: '/'
+        });
+      }
+
+      await carregarPedidos();
     }
 
     // Atualiza o status no banco e envia notificacao Web Push automatica para o cliente

@@ -30,7 +30,7 @@
     };
   </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=2"></script>
+  <script src="config.js?v=3"></script>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col pb-24">
 
@@ -158,7 +158,7 @@
       <div class="space-y-2.5 mb-3">
         <div>
           <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">WhatsApp (digite para preencher seu cadastro)</label>
-          <input id="cliWhats" type="tel" maxlength="15" oninput="aoDigitarWhatsCliente()" onblur="buscarCadastroCliente()" placeholder="819xxxxxxxx" class="w-full border border-gaifu-blue/40 rounded-lg p-2.5 text-sm focus:outline-none focus:border-gaifu-blue">
+          <input id="cliWhats" type="tel" autocomplete="off" maxlength="15" oninput="aoDigitarWhatsCliente()" onblur="buscarCadastroCliente()" placeholder="819xxxxxxxx" class="w-full border border-gaifu-blue/40 rounded-lg p-2.5 text-sm focus:outline-none focus:border-gaifu-blue">
           <p id="statusCadastroCliente" class="hidden text-[11px] font-semibold text-gaifu-blue mt-1"></p>
         </div>
         <input id="cliNome" type="text" placeholder="Seu nome completo" class="w-full border rounded-lg p-2.5 text-sm">
@@ -217,9 +217,14 @@
         <h3 class="font-bold text-lg text-gaifu-blue">Acompanhar Pedidos</h3>
         <button onclick="fecharModal('modalPedidos')" class="text-slate-400 text-xl font-bold">&times;</button>
       </div>
-      <div class="flex gap-2 mb-4">
-        <input id="buscaWhats" type="tel" placeholder="Digite seu WhatsApp (819xxxxxxxx)" class="flex-1 border rounded-lg p-2 text-sm">
+      <div class="flex gap-2 mb-2">
+        <input id="buscaWhats" type="tel" autocomplete="off" placeholder="Digite seu WhatsApp (819xxxxxxxx)" class="flex-1 border rounded-lg p-2 text-sm">
         <button onclick="buscarPedidosCliente()" class="bg-gaifu-blue text-white px-4 rounded-lg text-sm font-semibold">Buscar</button>
+      </div>
+      <div class="flex justify-end mb-3">
+        <button onclick="limparNumeroSalvo()" class="text-xs text-red-600 hover:underline font-semibold">
+          Limpar número salvo neste aparelho
+        </button>
       </div>
       <div id="listaPedidosCliente" class="space-y-3"></div>
     </div>
@@ -696,7 +701,23 @@
       const salvo = localStorage.getItem('ultimo_whatsapp_cliente') || '';
       document.getElementById('buscaWhats').value = salvo;
       document.getElementById('modalPedidos').classList.remove('hidden');
-      if (salvo) buscarPedidosCliente();
+      if (salvo) {
+        buscarPedidosCliente();
+      } else {
+        document.getElementById('listaPedidosCliente').innerHTML = '<p class="text-sm text-slate-500">Digite seu WhatsApp acima para acompanhar seus pedidos.</p>';
+      }
+    }
+
+    function limparNumeroSalvo() {
+      localStorage.removeItem('ultimo_whatsapp_cliente');
+      ultimoWhatsConsultado = '';
+      enderecoCadastradoCache = '';
+      document.getElementById('buscaWhats').value = '';
+      document.getElementById('cliWhats').value = '';
+      document.getElementById('cliNome').value = '';
+      document.getElementById('cliEndereco').value = '';
+      document.getElementById('statusCadastroCliente').classList.add('hidden');
+      document.getElementById('listaPedidosCliente').innerHTML = '<p class="text-sm text-slate-500">Número removido deste aparelho. Digite seu WhatsApp para buscar.</p>';
     }
 
     async function buscarPedidosCliente() {

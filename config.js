@@ -40,18 +40,26 @@ function urlBase64ToUint8Array(base64String) {
   return outputArray;
 }
 
+// Funcao auxiliar para evitar travamento infinito em qualquer etapa
+function comTimeout(promise, ms, mensagemErro) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error(mensagemErro)), ms))
+  ]);
+}
+
 // Registra o Service Worker do PWA
 async function registrarServiceWorker() {
   if (!('serviceWorker' in navigator)) return null;
   try {
-    return await navigator.serviceWorker.register('/sw.js');
+    return await navigator.serviceWorker.register('/sw.js', { scope: '/' });
   } catch (e) {
     console.warn('Erro ao registrar Service Worker:', e);
     return null;
   }
 }
 
-// Solicita permissao e salva a inscricao Web Push no Supabase (com tratamento de erros)
+// Solicita permissao e salva a inscricao Web Push no Supabase
 async function ativarPushNativo({ tipo = 'cliente', whatsapp = null, loja_id = null } = {}) {
   try {
     if (!('Notification' in window)) {
@@ -61,32 +69,51 @@ async function ativarPushNativo({ tipo = 'cliente', whatsapp = null, loja_id = n
       return { ok: false, motivo: 'Service Worker ou Push indisponível neste aparelho.' };
     }
 
-    // 1. Pede a permissao imediatamente dentro do clique do usuario
-    const permissao = await Notification.requestPermission();
+    // Etapa 1: Permissao do usuario
+    const permissao = await comTimeout(
+      Notification.requestPermission(),
+      15000,
+      'Etapa 1: O navegador não exibiu o pedido de permissão. Verifique em Configurações do celular - Apps - Chrome/gaifu - Notificações.'
+    );
     if (permissao !== 'granted') {
-      return { ok: false, motivo: 'Permissão não concedida (status: ' + permissao + '). Verifique nas Configurações do celular em Aplicativos - Chrome/gaifu - Notificações.' };
+      return { ok: false, motivo: 'Permissão não concedida (status: ' + permissao + '). Libere nas Configurações do celular.' };
     }
 
-    // 2. Garante que o sw.js esta registrado (evita travar esperando ready)
-    let reg = await navigator.serviceWorker.getRegistration('/sw.js');
+    // Etapa 2: Registro e ativacao do Service Worker
+    let reg = await navigator.serviceWorker.getRegistration('/');
     if (!reg) {
-      reg = await navigator.serviceWorker.register('/sw.js');
+      reg = await comTimeout(
+        navigator.serviceWorker.register('/sw.js', { scope: '/' }),
+        10000,
+        'Etapa 2: Não foi possível registrar o arquivo /sw.js. Verifique se sw.js está na raiz do GitHub.'
+      );
     }
-    await navigator.serviceWorker.ready;
 
-    let sub = await reg.pushManager.getSubscription();
+    const swAtivo = await comTimeout(
+      navigator.serviceWorker.ready,
+      10000,
+      'Etapa 2: O Service Worker demorou para ativar. Feche o app e abra novamente.'
+    );
+
+    // Etapa 3: Inscricao no servidor de Push (Google/Apple)
+    let sub = await swAtivo.pushManager.getSubscription();
     if (!sub) {
-      sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
-      });
+      sub = await comTimeout(
+        swAtivo.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+        }),
+        10000,
+        'Etapa 3: Falha ao conectar ao serviço de notificações do aparelho (Google/Apple).'
+      );
     }
 
     const subJson = sub.toJSON();
     if (!subJson || !subJson.keys || !subJson.keys.p256dh || !subJson.keys.auth) {
-      return { ok: false, motivo: 'Não foi possível ler as chaves da inscrição push do navegador.' };
+      return { ok: false, motivo: 'Etapa 3: Não foi possível ler as chaves da inscrição push.' };
     }
 
+    // Etapa 4: Salvar no Supabase
     const payload = {
       endpoint: subJson.endpoint,
       p256dh: subJson.keys.p256dh,
@@ -97,17 +124,19 @@ async function ativarPushNativo({ tipo = 'cliente', whatsapp = null, loja_id = n
       updated_at: new Date().toISOString()
     };
 
-    const { error } = await supabaseClient
-      .from('push_subscriptions')
-      .upsert([payload], { onConflict: 'endpoint' });
+    const { error } = await comTimeout(
+      supabaseClient.from('push_subscriptions').upsert([payload], { onConflict: 'endpoint' }),
+      10000,
+      'Etapa 4: Tempo esgotado ao salvar inscrição no Supabase.'
+    );
 
     if (error) {
-      return { ok: false, motivo: 'Erro ao salvar no Supabase: ' + error.message };
+      return { ok: false, motivo: 'Etapa 4 (Supabase): ' + error.message };
     }
 
     return { ok: true };
   } catch (err) {
-    return { ok: false, motivo: 'Erro ao ativar: ' + (err?.message || String(err)) };
+    return { ok: false, motivo: err?.message || String(err) };
   }
 }
 

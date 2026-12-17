@@ -30,7 +30,7 @@
     };
   </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js"></script>
+  <script src="config.js?v=2"></script>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col pb-24">
 
@@ -61,7 +61,7 @@
         <p class="font-bold">Acompanhe seu pedido por notificação</p>
         <p class="text-slate-600">Receba avisos a cada atualização do pedido e promoções do gaifu.</p>
       </div>
-      <button onclick="ativarNotificacoesCliente()" class="bg-gaifu-blue hover:bg-gaifu-dark text-white text-xs font-bold px-3.5 py-2 rounded-lg">
+      <button id="btnAtivarPushCliente" onclick="ativarNotificacoesCliente()" class="bg-gaifu-blue hover:bg-gaifu-dark text-white text-xs font-bold px-3.5 py-2 rounded-lg">
         Ativar Notificações
       </button>
     </div>
@@ -297,13 +297,27 @@
     }
 
     async function ativarNotificacoesCliente() {
-      const whatsSalvo = localStorage.getItem('ultimo_whatsapp_cliente') || null;
-      const res = await ativarPushNativo({ tipo: 'cliente', whatsapp: whatsSalvo });
-      if (res.ok) {
-        document.getElementById('bannerPushCliente').classList.add('hidden');
-        alert('Notificações ativadas! Você receberá avisos a cada atualização do seu pedido.');
-      } else {
-        alert(res.motivo || 'Não foi possível ativar as notificações agora.');
+      const btn = document.getElementById('btnAtivarPushCliente');
+      const textoOriginal = btn ? btn.textContent : 'Ativar Notificações';
+      if (btn) { btn.disabled = true; btn.textContent = 'Ativando...'; }
+
+      try {
+        if (typeof ativarPushNativo !== 'function') {
+          alert('O arquivo config.js ainda está na versão antiga em cache. Feche o app, limpe os dados do site no navegador e abra novamente.');
+          return;
+        }
+        const whatsSalvo = localStorage.getItem('ultimo_whatsapp_cliente') || null;
+        const res = await ativarPushNativo({ tipo: 'cliente', whatsapp: whatsSalvo });
+        if (res.ok) {
+          document.getElementById('bannerPushCliente').classList.add('hidden');
+          alert('Notificações ativadas! Você receberá avisos a cada atualização do seu pedido.');
+        } else {
+          alert(res.motivo || 'Não foi possível ativar as notificações agora.');
+        }
+      } catch (e) {
+        alert('Falha ao ativar notificações: ' + (e?.message || e));
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = textoOriginal; }
       }
     }
 

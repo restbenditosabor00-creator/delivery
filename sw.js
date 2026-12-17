@@ -1,4 +1,4 @@
-// Service Worker do aplicativo gaifu (PWA + Web Push Nativo)
+// Service Worker do aplicativo gaifu (PWA e Web Push Nativo)
 const CACHE_NAME = 'gaifu-v2';
 
 // Ativa imediatamente sem travar esperando download de arquivos

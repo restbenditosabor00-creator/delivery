@@ -1,0 +1,43 @@
+============================================================
+GAIFU - GUIA RAPIDO DE PUBLICACAO E WEB PUSH NATIVO
+============================================================
+
+1) SUBIR NO GITHUB (CLOUDFLARE PAGES / WORKERS)
+- Extraia todos os arquivos deste ZIP na raiz do seu repositorio GitHub:
+  index.html, gestor.html, admin.html, config.js, manifest.json, sw.js,
+  wrangler.jsonc, icon-192.png, icon-512.png e logo.png.
+- Faca o commit no GitHub e aguarde o deploy automatico na Cloudflare.
+
+2) ATUALIZAR O BANCO DE DADOS NO SUPABASE
+- Abra o projeto iddvpjcvmuprgcjfvqhd no painel do Supabase.
+- Va em SQL Editor, cole todo o conteudo do arquivo supabase_setup.sql
+  e clique em Run.
+
+3) ATIVAR O WEB PUSH NATIVO (EDGE FUNCTION NO SUPABASE)
+Voce pode criar direto pelo site do Supabase (sem instalar nada no PC):
+- No menu lateral do Supabase, va em Edge Functions > Deploy a new function > Via Editor.
+- Nome da funcao: send-push
+- Apague o codigo de exemplo e cole todo o conteudo de:
+  supabase/functions/send-push/index.ts
+- Clique em Deploy function.
+
+4) CONFIGURAR AS CHAVES VAPID NOS SECRETS DO SUPABASE
+- Ainda em Edge Functions, abra a aba Secrets (ou Project Settings > Edge Functions > Secrets)
+  e adicione estas 2 variaveis exatas:
+
+  Nome: VAPID_PUBLIC_KEY
+  Valor: BJLZRdf1tITn2re-riNkjLMFtBhoXtCtUTLessoXX6HocetSSGiuFt_V9xnS3V5prkjA3qYCGpcOLFVg47oIQ44
+
+  Nome: VAPID_PRIVATE_KEY
+  Valor: fbXrVdSQfRWPFNcU5AWh5Yli4erPnIMYC-tJfW3FyS0
+
+- Salve os secrets. Pronto!
+  - Sempre que o gestor alterar o status de um pedido, o cliente recebe a notificacao push.
+  - No admin.html (aba Notificacoes), voce pode disparar avisos (ex.: Indique e ganhe)
+    para todos os clientes e gestores cadastrados.
+
+5) ACESSOS DO SISTEMA
+- Cliente (PWA):  https://delivery.rest-bendito-sabor00.workers.dev
+- Gestor da Loja: https://delivery.rest-bendito-sabor00.workers.dev/gestor.html
+- Painel Master:  https://delivery.rest-bendito-sabor00.workers.dev/admin.html
+  (Senha master padrao em admin.html: admin2026 - altere antes de subir)

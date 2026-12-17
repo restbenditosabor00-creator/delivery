@@ -3,37 +3,78 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Delivery Local - Faça seu Pedido</title>
+  <title>gaifu - Delivery</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#1a3ac9">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="gaifu">
+  <link rel="icon" type="image/png" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/icon-192.png">
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            gaifu: {
+              blue: '#1a3ac9',
+              dark: '#132b99',
+              light: '#eef1fc',
+              yellow: '#ffd23f',
+              yellowDark: '#f0c020'
+            }
+          }
+        }
+      }
+    };
+  </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col pb-24">
 
-  <!-- Cabeçalho -->
-  <header class="bg-blue-900 text-white sticky top-0 z-30 shadow">
-    <div class="max-w-3xl mx-auto px-4 py-3 flex justify-between items-center">
-      <div class="flex items-center gap-2">
-        <button id="btnVoltarLojas" onclick="voltarParaLojas()" class="hidden text-sm bg-blue-800 px-2.5 py-1 rounded hover:bg-blue-700">← Lojas</button>
-        <h1 class="font-bold text-lg" id="tituloHeader">Delivery Local</h1>
+  <!-- Cabecalho -->
+  <header class="bg-gaifu-blue text-white sticky top-0 z-30 shadow">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex justify-between items-center gap-2">
+      <div class="flex items-center gap-2.5">
+        <button id="btnVoltarLojas" onclick="voltarParaLojas()" class="hidden text-xs bg-gaifu-dark px-2.5 py-1.5 rounded-lg hover:bg-blue-950 font-semibold">← Lojas</button>
+        <img src="/logo.png" alt="gaifu" class="w-8 h-8 rounded-lg object-cover border border-white/20">
+        <h1 class="font-bold text-lg tracking-tight" id="tituloHeader">gaifu</h1>
       </div>
-      <button onclick="abrirMeusPedidos()" class="text-xs bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 rounded font-medium">
-        Meus Pedidos
-      </button>
+      <div class="flex items-center gap-1.5">
+        <button id="btnInstalarApp" onclick="acaoInstalarApp()" class="hidden text-xs bg-gaifu-yellow hover:bg-gaifu-yellowDark text-gaifu-blue px-3 py-1.5 rounded-lg font-bold">
+          Instalar App
+        </button>
+        <button onclick="abrirMeusPedidos()" class="text-xs bg-white/15 hover:bg-white/25 text-white px-3 py-1.5 rounded-lg font-semibold border border-white/20">
+          Meus Pedidos
+        </button>
+      </div>
     </div>
   </header>
 
   <main class="max-w-3xl w-full mx-auto p-4 flex-1">
 
+    <!-- Faixa de Notificacoes (aparece enquanto o cliente ainda nao ativou) -->
+    <div id="bannerPushCliente" class="hidden mb-4 bg-gaifu-light border border-gaifu-blue/20 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+      <div class="text-xs text-gaifu-blue">
+        <p class="font-bold">Acompanhe seu pedido por notificação</p>
+        <p class="text-slate-600">Receba avisos a cada atualização do pedido e promoções do gaifu.</p>
+      </div>
+      <button onclick="ativarNotificacoesCliente()" class="bg-gaifu-blue hover:bg-gaifu-dark text-white text-xs font-bold px-3.5 py-2 rounded-lg">
+        Ativar Notificações
+      </button>
+    </div>
+
     <!-- TELA 1: LISTA DE LOJAS -->
     <section id="telaLojas">
-      <h2 class="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-3">Estabelecimentos Disponíveis</h2>
+      <h2 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Estabelecimentos Disponíveis</h2>
       <div id="listaLojas" class="grid gap-3">
         <p class="text-sm text-slate-500">Carregando lojas...</p>
       </div>
     </section>
 
-    <!-- TELA 2: CARDÁPIO DA LOJA -->
+    <!-- TELA 2: CARDAPIO DA LOJA -->
     <section id="telaCardapio" class="hidden">
       <div id="infoLoja" class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 mb-4"></div>
       <div id="listaProdutos" class="grid gap-3"></div>
@@ -41,11 +82,10 @@
 
   </main>
 
-  <!-- Rodapé discreto -->
+  <!-- Rodape -->
   <footer class="w-full text-center py-4 mt-8">
-    <p class="text-xs text-slate-400 tracking-wide">
-      Desenvolvido por <span class="font-medium text-slate-500">Rivaldo Florencio</span>
-    </p>
+    <p class="text-sm font-bold text-gaifu-blue tracking-wide">gaifu</p>
+    <p class="text-[11px] text-slate-400 mt-0.5">Rivaldo Florencio</p>
   </footer>
 
   <!-- Barra Inferior do Carrinho -->
@@ -53,19 +93,19 @@
     <div class="max-w-3xl mx-auto flex justify-between items-center">
       <div>
         <p class="text-xs text-slate-500"><span id="qtdItensCarrinho">0</span> item(ns)</p>
-        <p class="font-bold text-blue-900 text-lg" id="subtotalCarrinho">R$ 0,00</p>
+        <p class="font-bold text-gaifu-blue text-lg" id="subtotalCarrinho">R$ 0,00</p>
       </div>
-      <button onclick="abrirModalCheckout()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-6 py-2.5 rounded-lg">
+      <button onclick="abrirModalCheckout()" class="bg-gaifu-yellow hover:bg-gaifu-yellowDark text-gaifu-blue font-bold px-6 py-2.5 rounded-lg shadow-sm">
         Ver Sacola
       </button>
     </div>
   </div>
 
-  <!-- MODAL: ESCOLHER VARIAÇÃO DO PRODUTO -->
+  <!-- MODAL: ESCOLHER VARIACAO DO PRODUTO -->
   <div id="modalProduto" class="hidden fixed inset-0 bg-black/50 z-40 flex items-end sm:items-center justify-center p-2">
     <div class="bg-white w-full max-w-md rounded-xl p-5 max-h-[90vh] overflow-y-auto">
       <div class="flex justify-between items-start mb-3">
-        <h3 id="mpNome" class="font-bold text-lg text-blue-900"></h3>
+        <h3 id="mpNome" class="font-bold text-lg text-gaifu-blue"></h3>
         <button onclick="fecharModal('modalProduto')" class="text-slate-400 text-xl font-bold">&times;</button>
       </div>
       <img id="mpFoto" class="w-full h-44 object-cover rounded-lg mb-3 hidden" alt="Foto do produto">
@@ -82,7 +122,7 @@
           <span id="mpQtd" class="font-bold">1</span>
           <button onclick="alterarQtdModal(1)" class="w-8 h-8 rounded bg-slate-200 font-bold">+</button>
         </div>
-        <button onclick="adicionarAoCarrinho()" class="bg-blue-900 text-white px-5 py-2.5 rounded-lg font-semibold text-sm">
+        <button onclick="adicionarAoCarrinho()" class="bg-gaifu-blue hover:bg-gaifu-dark text-white px-5 py-2.5 rounded-lg font-semibold text-sm">
           Adicionar - <span id="mpTotalBtn">R$ 0,00</span>
         </button>
       </div>
@@ -93,7 +133,7 @@
   <div id="modalCheckout" class="hidden fixed inset-0 bg-black/50 z-40 flex items-end sm:items-center justify-center p-2">
     <div class="bg-white w-full max-w-md rounded-xl p-5 max-h-[92vh] overflow-y-auto">
       <div class="flex justify-between items-center mb-3">
-        <h3 class="font-bold text-lg text-blue-900">Finalizar Pedido</h3>
+        <h3 class="font-bold text-lg text-gaifu-blue">Finalizar Pedido</h3>
         <button onclick="fecharModal('modalCheckout')" class="text-slate-400 text-xl font-bold">&times;</button>
       </div>
 
@@ -114,11 +154,15 @@
         </div>
       </div>
 
-      <!-- Dados do Cliente -->
-      <div class="space-y-3 mb-3">
+      <!-- Dados do Cliente (WhatsApp primeiro para preenchimento automatico) -->
+      <div class="space-y-2.5 mb-3">
+        <div>
+          <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">WhatsApp (digite para preencher seu cadastro)</label>
+          <input id="cliWhats" type="tel" maxlength="15" oninput="aoDigitarWhatsCliente()" onblur="buscarCadastroCliente()" placeholder="819xxxxxxxx" class="w-full border border-gaifu-blue/40 rounded-lg p-2.5 text-sm focus:outline-none focus:border-gaifu-blue">
+          <p id="statusCadastroCliente" class="hidden text-[11px] font-semibold text-gaifu-blue mt-1"></p>
+        </div>
         <input id="cliNome" type="text" placeholder="Seu nome completo" class="w-full border rounded-lg p-2.5 text-sm">
-        <input id="cliWhats" type="tel" placeholder="Seu WhatsApp (com DDD, ex: 81999999999)" class="w-full border rounded-lg p-2.5 text-sm">
-        <textarea id="cliEndereco" rows="2" placeholder="Endereço completo (Rua, número, bairro, referência)" class="hidden w-full border rounded-lg p-2.5 text-sm"></textarea>
+        <textarea id="cliEndereco" rows="2" placeholder="Endereço completo (Rua, número, bairro, ponto de referência)" class="hidden w-full border rounded-lg p-2.5 text-sm"></textarea>
       </div>
 
       <!-- Forma de Pagamento -->
@@ -132,9 +176,9 @@
         </select>
       </div>
 
-      <!-- Opções de Troco (aparece apenas quando Dinheiro está selecionado) -->
-      <div id="areaTroco" class="hidden mb-4 bg-amber-50 border border-amber-200 rounded-lg p-3 space-y-2">
-        <label class="block text-xs font-bold uppercase text-amber-900">Vai precisar de troco?</label>
+      <!-- Opcoes de Troco -->
+      <div id="areaTroco" class="hidden mb-4 bg-gaifu-yellow/25 border border-gaifu-yellow rounded-lg p-3 space-y-2">
+        <label class="block text-xs font-bold uppercase text-gaifu-blue">Vai precisar de troco?</label>
         <div class="flex gap-5 text-sm">
           <label class="flex items-center gap-1.5 cursor-pointer">
             <input type="radio" name="precisaTroco" value="nao" checked onchange="alternarCampoValorTroco()">
@@ -152,15 +196,15 @@
       </div>
 
       <!-- Resumo de Valores -->
-      <div class="bg-slate-100 p-3 rounded-lg text-sm space-y-1 mb-4">
+      <div class="bg-gaifu-light p-3 rounded-lg text-sm space-y-1 mb-4">
         <div class="flex justify-between"><span>Subtotal:</span><span id="ckSubtotal">R$ 0,00</span></div>
         <div class="flex justify-between"><span>Taxa de entrega:</span><span id="ckTaxa">R$ 0,00</span></div>
-        <div class="flex justify-between font-bold text-base text-blue-900 border-t pt-1">
+        <div class="flex justify-between font-bold text-base text-gaifu-blue border-t border-gaifu-blue/15 pt-1">
           <span>Total:</span><span id="ckTotal">R$ 0,00</span>
         </div>
       </div>
 
-      <button onclick="enviarPedido()" id="btnEnviarPedido" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-lg">
+      <button onclick="enviarPedido()" id="btnEnviarPedido" class="w-full bg-gaifu-blue hover:bg-gaifu-dark text-white font-bold py-3 rounded-lg">
         Confirmar Pedido
       </button>
     </div>
@@ -170,14 +214,33 @@
   <div id="modalPedidos" class="hidden fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-3">
     <div class="bg-white w-full max-w-md rounded-xl p-5 max-h-[85vh] overflow-y-auto">
       <div class="flex justify-between items-center mb-3">
-        <h3 class="font-bold text-lg text-blue-900">Acompanhar Pedidos</h3>
+        <h3 class="font-bold text-lg text-gaifu-blue">Acompanhar Pedidos</h3>
         <button onclick="fecharModal('modalPedidos')" class="text-slate-400 text-xl font-bold">&times;</button>
       </div>
       <div class="flex gap-2 mb-4">
-        <input id="buscaWhats" type="tel" placeholder="Digite seu WhatsApp com DDD" class="flex-1 border rounded-lg p-2 text-sm">
-        <button onclick="buscarPedidosCliente()" class="bg-blue-900 text-white px-4 rounded-lg text-sm font-medium">Buscar</button>
+        <input id="buscaWhats" type="tel" placeholder="Digite seu WhatsApp (819xxxxxxxx)" class="flex-1 border rounded-lg p-2 text-sm">
+        <button onclick="buscarPedidosCliente()" class="bg-gaifu-blue text-white px-4 rounded-lg text-sm font-semibold">Buscar</button>
       </div>
       <div id="listaPedidosCliente" class="space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: INSTRUCOES DE INSTALACAO PARA IPHONE (iOS) -->
+  <div id="modalInstalarIOS" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-5 space-y-3">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-lg text-gaifu-blue">Instalar gaifu no iPhone</h3>
+        <button onclick="fecharModal('modalInstalarIOS')" class="text-slate-400 text-xl font-bold">&times;</button>
+      </div>
+      <p class="text-sm text-slate-600">Para instalar como aplicativo e receber notificações no iPhone (Safari):</p>
+      <ol class="list-decimal list-inside text-sm text-slate-700 space-y-1.5">
+        <li>Toque no ícone <strong>Compartilhar</strong> na barra inferior do Safari.</li>
+        <li>Role e toque em <strong>Adicionar à Tela de Início</strong>.</li>
+        <li>Abra o <strong>gaifu</strong> pelo ícone criado e ative as notificações.</li>
+      </ol>
+      <button onclick="fecharModal('modalInstalarIOS')" class="w-full bg-gaifu-blue text-white font-bold py-2.5 rounded-lg text-sm mt-2">
+        Entendi
+      </button>
     </div>
   </div>
 
@@ -187,9 +250,65 @@
     let produtoSelecionado = null;
     let variacaoSelecionada = null;
     let qtdModal = 1;
+    let enderecoCadastradoCache = '';
+    let ultimoWhatsConsultado = '';
+    let deferredPrompt = null;
 
-    // Carrega as lojas ao abrir a página
+    // Inicializacao PWA (Android e iOS)
+    const ehIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const emModoApp = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById('btnInstalarApp').classList.remove('hidden');
+    });
+
+    if (ehIOS && !emModoApp) {
+      document.getElementById('btnInstalarApp').classList.remove('hidden');
+    }
+
+    async function acaoInstalarApp() {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        const { outcome } = await deferredPrompt.userChoice;
+        if (outcome === 'accepted') {
+          document.getElementById('btnInstalarApp').classList.add('hidden');
+        }
+        deferredPrompt = null;
+      } else if (ehIOS) {
+        document.getElementById('modalInstalarIOS').classList.remove('hidden');
+      }
+    }
+
+    // Exibe faixa de notificacoes caso o usuario ainda nao tenha permitido
+    function verificarBannerPush() {
+      const banner = document.getElementById('bannerPushCliente');
+      if (!('Notification' in window)) return;
+      if (Notification.permission === 'default') {
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+        const whatsSalvo = localStorage.getItem('ultimo_whatsapp_cliente');
+        if (Notification.permission === 'granted' && whatsSalvo) {
+          sincronizarPushSilencioso({ tipo: 'cliente', whatsapp: whatsSalvo });
+        }
+      }
+    }
+
+    async function ativarNotificacoesCliente() {
+      const whatsSalvo = localStorage.getItem('ultimo_whatsapp_cliente') || null;
+      const res = await ativarPushNativo({ tipo: 'cliente', whatsapp: whatsSalvo });
+      if (res.ok) {
+        document.getElementById('bannerPushCliente').classList.add('hidden');
+        alert('Notificações ativadas! Você receberá avisos a cada atualização do seu pedido.');
+      } else {
+        alert(res.motivo || 'Não foi possível ativar as notificações agora.');
+      }
+    }
+
     carregarLojas();
+    verificarBannerPush();
 
     function obterTaxaLoja(loja) {
       if (!loja) return PLATAFORMA_CONFIG.taxaEntregaPadrao;
@@ -212,13 +331,13 @@
         const taxa = obterTaxaLoja(loja);
         const txtEntrega = taxa > 0 ? `Entrega: ${formatarMoeda(taxa)}` : 'Entrega: Grátis';
         return `
-          <div onclick='abrirLoja(${JSON.stringify(loja).replace(/'/g, "&#39;")})' class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between cursor-pointer hover:border-blue-500 transition">
+          <div onclick='abrirLoja(${JSON.stringify(loja).replace(/'/g, "&#39;")})' class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between cursor-pointer hover:border-gaifu-blue transition">
             <div>
-              <h3 class="font-bold text-blue-900">${loja.nome}</h3>
+              <h3 class="font-bold text-gaifu-blue">${loja.nome}</h3>
               <p class="text-xs text-slate-500 mt-0.5">${loja.horario_funcionamento || ''}</p>
-              <p class="text-xs text-emerald-700 font-medium mt-0.5">${txtEntrega}</p>
+              <p class="text-xs text-slate-700 font-semibold mt-0.5">${txtEntrega}</p>
             </div>
-            <span class="text-xs font-bold px-2.5 py-1 rounded-full ${loja.aberta ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">
+            <span class="text-xs font-bold px-2.5 py-1 rounded-full ${loja.aberta ? 'bg-gaifu-yellow text-gaifu-blue' : 'bg-red-100 text-red-700'}">
               ${loja.aberta ? 'ABERTA' : 'FECHADA'}
             </span>
           </div>
@@ -242,11 +361,11 @@
       document.getElementById('infoLoja').innerHTML = `
         <div class="flex justify-between items-center">
           <div>
-            <h2 class="font-bold text-lg text-blue-900">${loja.nome}</h2>
+            <h2 class="font-bold text-lg text-gaifu-blue">${loja.nome}</h2>
             <p class="text-xs text-slate-500">Horário: ${loja.horario_funcionamento || ''}</p>
             <p class="text-xs text-slate-500">Retirada: Grátis - Entrega: ${textoTaxa}</p>
           </div>
-          <span class="text-xs font-bold px-3 py-1 rounded-full ${loja.aberta ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">
+          <span class="text-xs font-bold px-3 py-1 rounded-full ${loja.aberta ? 'bg-gaifu-yellow text-gaifu-blue' : 'bg-red-100 text-red-700'}">
             ${loja.aberta ? 'ABERTA' : 'FECHADA'}
           </span>
         </div>
@@ -271,14 +390,14 @@
           ? `A partir de ${formatarMoeda(Math.min(...p.variacoes.map(v => Number(v.preco))))}`
           : formatarMoeda(p.preco_base);
         return `
-          <div onclick='abrirModalProduto(${JSON.stringify(p).replace(/'/g, "&#39;")})' class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 flex gap-3 cursor-pointer hover:border-blue-400">
+          <div onclick='abrirModalProduto(${JSON.stringify(p).replace(/'/g, "&#39;")})' class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 flex gap-3 cursor-pointer hover:border-gaifu-blue transition">
             ${p.foto_url ? `<img src="${p.foto_url}" class="w-24 h-24 rounded-lg object-cover shrink-0">` : ''}
             <div class="flex-1 flex flex-col justify-between">
               <div>
                 <h4 class="font-bold text-slate-800">${p.nome}</h4>
                 <p class="text-xs text-slate-500 line-clamp-2 mt-0.5">${p.descricao || ''}</p>
               </div>
-              <p class="font-bold text-emerald-700 text-sm mt-2">${precoExibicao}</p>
+              <p class="font-bold text-gaifu-blue text-sm mt-2">${precoExibicao}</p>
             </div>
           </div>
         `;
@@ -289,7 +408,7 @@
       document.getElementById('telaLojas').classList.remove('hidden');
       document.getElementById('telaCardapio').classList.add('hidden');
       document.getElementById('btnVoltarLojas').classList.add('hidden');
-      document.getElementById('tituloHeader').textContent = 'Delivery Local';
+      document.getElementById('tituloHeader').textContent = 'gaifu';
       document.getElementById('barraCarrinho').classList.add('hidden');
     }
 
@@ -321,7 +440,7 @@
               <input type="radio" name="varProd" ${idx === 0 ? 'checked' : ''} onchange='selecionarVariacao(${idx})'>
               <span>${v.sabor || ''} ${v.tamanho ? '(' + v.tamanho + ')' : ''}</span>
             </div>
-            <span class="font-bold text-emerald-700">${formatarMoeda(v.preco)}</span>
+            <span class="font-bold text-gaifu-blue">${formatarMoeda(v.preco)}</span>
           </label>
         `).join('');
       } else {
@@ -373,6 +492,46 @@
       document.getElementById('subtotalCarrinho').textContent = formatarMoeda(subtotal);
     }
 
+    // ==================================================
+    // AUTO-PREENCHIMENTO DE CADASTRO PELO WHATSAPP
+    // ==================================================
+    function aoDigitarWhatsCliente() {
+      const limpo = document.getElementById('cliWhats').value.replace(/\D/g, '');
+      if (limpo.length === 11 && limpo !== ultimoWhatsConsultado) {
+        buscarCadastroCliente();
+      }
+    }
+
+    async function buscarCadastroCliente() {
+      const limpo = document.getElementById('cliWhats').value.replace(/\D/g, '');
+      const statusEl = document.getElementById('statusCadastroCliente');
+      if (limpo.length < 10) {
+        statusEl.classList.add('hidden');
+        return;
+      }
+
+      ultimoWhatsConsultado = limpo;
+      const { data } = await supabaseClient
+        .from('clientes')
+        .select('*')
+        .eq('whatsapp', limpo)
+        .maybeSingle();
+
+      if (data) {
+        document.getElementById('cliNome').value = data.nome || '';
+        enderecoCadastradoCache = data.endereco || '';
+        if (data.endereco) {
+          document.getElementById('cliEndereco').value = data.endereco;
+        }
+        statusEl.textContent = 'Cadastro encontrado! Nome e endereço preenchidos automaticamente.';
+        statusEl.classList.remove('hidden');
+      } else {
+        enderecoCadastradoCache = '';
+        statusEl.textContent = 'Primeiro pedido neste número. Seus dados serão salvos para a próxima compra.';
+        statusEl.classList.remove('hidden');
+      }
+    }
+
     function abrirModalCheckout() {
       const lista = document.getElementById('checkoutItens');
       lista.innerHTML = carrinho.map((item, idx) => `
@@ -390,6 +549,13 @@
 
       const taxaLoja = obterTaxaLoja(lojaAtual);
       document.getElementById('labelTaxaEntrega').textContent = taxaLoja > 0 ? `Entrega (${formatarMoeda(taxaLoja)})` : 'Entrega (Grátis)';
+
+      // Se ja houver WhatsApp salvo neste aparelho, preenche e consulta o cadastro
+      const whatsSalvo = localStorage.getItem('ultimo_whatsapp_cliente') || '';
+      if (whatsSalvo && !document.getElementById('cliWhats').value) {
+        document.getElementById('cliWhats').value = whatsSalvo;
+        buscarCadastroCliente();
+      }
 
       atualizarResumoCheckout();
       alternarOpcoesDinheiro();
@@ -418,7 +584,6 @@
       document.getElementById('ckTotal').textContent = formatarMoeda(subtotal + taxa);
     }
 
-    // Controla exibição da área de troco quando a forma de pagamento for Dinheiro
     function alternarOpcoesDinheiro() {
       const forma = document.getElementById('cliFormaPgto').value;
       const areaTroco = document.getElementById('areaTroco');
@@ -449,7 +614,7 @@
       const endereco = document.getElementById('cliEndereco').value.trim();
       const formaPgto = document.getElementById('cliFormaPgto').value;
 
-      if (!nome || whats.length < 10) return alert('Informe seu nome e WhatsApp com DDD.');
+      if (!nome || whats.length < 10) return alert('Informe seu WhatsApp (ex: 819xxxxxxxx) e seu nome completo.');
       if (tipo === 'entrega' && !endereco) return alert('Informe o endereço de entrega.');
 
       const subtotal = carrinho.reduce((acc, i) => acc + i.subtotal, 0);
@@ -457,7 +622,6 @@
       const taxa = tipo === 'entrega' ? taxaLoja : 0;
       const totalPedido = subtotal + taxa;
 
-      // Valida o troco se o cliente escolheu Dinheiro
       let trocoPara = null;
       if (formaPgto === 'Dinheiro') {
         const precisaTroco = document.querySelector('input[name="precisaTroco"]:checked').value;
@@ -471,6 +635,15 @@
 
       const btn = document.getElementById('btnEnviarPedido');
       btn.disabled = true; btn.textContent = 'Enviando...';
+
+      // Salva ou atualiza o cadastro do cliente no banco para compras futuras
+      const enderecoParaSalvar = tipo === 'entrega' ? endereco : (endereco || enderecoCadastradoCache);
+      await supabaseClient.from('clientes').upsert([{
+        whatsapp: whats,
+        nome: nome,
+        endereco: enderecoParaSalvar,
+        updated_at: new Date().toISOString()
+      }], { onConflict: 'whatsapp' });
 
       const { error } = await supabaseClient.from('pedidos').insert([{
         loja_id: lojaAtual.id,
@@ -492,6 +665,8 @@
       if (error) return alert('Erro ao enviar pedido: ' + error.message);
 
       localStorage.setItem('ultimo_whatsapp_cliente', whats);
+      sincronizarPushSilencioso({ tipo: 'cliente', whatsapp: whats });
+
       carrinho = [];
       document.getElementById('cliFormaPgto').value = 'Pix';
       document.querySelector('input[name="precisaTroco"][value="nao"]').checked = true;
@@ -531,7 +706,7 @@
         return `
           <div class="border rounded-lg p-3 text-sm">
             <div class="flex justify-between items-center mb-1">
-              <span class="font-bold text-blue-900">Pedido #${p.id} - ${p.lojas?.nome || ''}</span>
+              <span class="font-bold text-gaifu-blue">Pedido #${p.id} - ${p.lojas?.nome || ''}</span>
               <span class="text-xs text-slate-400">${new Date(p.created_at).toLocaleDateString('pt-BR')}</span>
             </div>
             <span class="inline-block text-xs font-bold px-2.5 py-1 rounded-full ${st.cor} mb-2">${st.label}</span>

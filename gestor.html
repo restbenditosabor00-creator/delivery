@@ -3,12 +3,36 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Gestor de Pedidos - Delivery</title>
+  <title>gaifu - Painel do Gestor</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#1a3ac9">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="gaifu">
+  <link rel="icon" type="image/png" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/icon-192.png">
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            gaifu: {
+              blue: '#1a3ac9',
+              dark: '#132b99',
+              light: '#eef1fc',
+              yellow: '#ffd23f',
+              yellowDark: '#f0c020'
+            }
+          }
+        }
+      }
+    };
+  </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
   <style>
-    /* Configuração de impressão A4 exclusiva para a Guia de Pagamento */
+    /* Configuracao de impressao A4 exclusiva para a Guia de Pagamento */
     @media print {
       body * { visibility: hidden; }
       #areaImpressaoGuia, #areaImpressaoGuia * { visibility: visible; }
@@ -26,13 +50,14 @@
     }
   </style>
 </head>
-<body class="bg-slate-100 text-slate-800 min-h-screen">
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
 
   <!-- TELA DE LOGIN DA LOJA -->
-  <section id="telaLogin" class="min-h-screen flex items-center justify-center p-4">
+  <section id="telaLogin" class="flex-1 flex flex-col items-center justify-center p-4">
     <div class="bg-white w-full max-w-md rounded-2xl shadow-md border border-slate-200 p-6">
       <div class="text-center mb-6">
-        <h1 class="text-2xl font-bold text-blue-900">Painel do Gestor</h1>
+        <img src="/logo.png" alt="gaifu" class="w-16 h-16 rounded-2xl mx-auto mb-3 shadow-sm">
+        <h1 class="text-2xl font-bold text-gaifu-blue">Painel do Gestor</h1>
         <p class="text-xs text-slate-500 mt-1">Acesse sua loja para gerenciar pedidos e cardápio</p>
       </div>
 
@@ -45,7 +70,7 @@
           <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Senha de Acesso</label>
           <input id="loginSenha" type="password" onkeydown="if(event.key==='Enter') fazerLogin()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm">
         </div>
-        <button onclick="fazerLogin()" class="w-full bg-blue-900 hover:bg-blue-800 text-white font-bold py-2.5 rounded-lg">
+        <button onclick="fazerLogin()" class="w-full bg-gaifu-blue hover:bg-gaifu-dark text-white font-bold py-2.5 rounded-lg">
           Entrar no Painel
         </button>
       </div>
@@ -53,38 +78,44 @@
   </section>
 
   <!-- PAINEL PRINCIPAL DO GESTOR -->
-  <div id="painelGestor" class="hidden pb-12">
+  <div id="painelGestor" class="hidden flex-1 flex flex-col">
 
-    <!-- Cabeçalho -->
-    <header class="bg-blue-900 text-white sticky top-0 z-30 shadow">
+    <!-- Cabecalho -->
+    <header class="bg-gaifu-blue text-white sticky top-0 z-30 shadow">
       <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-2">
-        <div>
-          <h1 id="headerNomeLoja" class="font-bold text-lg leading-tight">Minha Loja</h1>
-          <p id="headerHorarioLoja" class="text-xs text-blue-200"></p>
+        <div class="flex items-center gap-2.5">
+          <img src="/logo.png" alt="gaifu" class="w-9 h-9 rounded-lg border border-white/20">
+          <div>
+            <h1 id="headerNomeLoja" class="font-bold text-lg leading-tight">Minha Loja</h1>
+            <p id="headerHorarioLoja" class="text-xs text-blue-100"></p>
+          </div>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnPushGestor" onclick="ativarNotificacoesGestor()" class="text-xs bg-white/15 hover:bg-white/25 text-white px-3 py-1.5 rounded-lg font-semibold border border-white/20">
+            Ativar Notificações
+          </button>
           <button id="btnToggleLoja" onclick="alternarStatusLoja()" class="text-xs font-bold px-3 py-1.5 rounded-full transition"></button>
-          <button onclick="sairPainel()" class="text-xs bg-blue-800 hover:bg-blue-700 px-3 py-1.5 rounded">Sair</button>
+          <button onclick="sairPainel()" class="text-xs bg-gaifu-dark hover:bg-blue-950 px-3 py-1.5 rounded-lg">Sair</button>
         </div>
       </div>
 
-      <!-- Navegação Principal -->
-      <nav class="bg-blue-950/60 border-t border-blue-800 overflow-x-auto">
+      <!-- Navegacao Principal -->
+      <nav class="bg-gaifu-dark border-t border-white/15 overflow-x-auto">
         <div class="max-w-6xl mx-auto px-2 flex gap-1 text-xs sm:text-sm font-medium whitespace-nowrap">
-          <button onclick="mudarAbaPrincipal('pedidos')" id="nav-pedidos" class="nav-btn px-4 py-2.5 border-b-2 border-emerald-400 text-white">Pedidos</button>
-          <button onclick="mudarAbaPrincipal('vendas')" id="nav-vendas" class="nav-btn px-4 py-2.5 border-b-2 border-transparent text-blue-200 hover:text-white">Resumo de Vendas</button>
-          <button onclick="mudarAbaPrincipal('clientes')" id="nav-clientes" class="nav-btn px-4 py-2.5 border-b-2 border-transparent text-blue-200 hover:text-white">Clientes e Limpeza</button>
-          <button onclick="mudarAbaPrincipal('cardapio')" id="nav-cardapio" class="nav-btn px-4 py-2.5 border-b-2 border-transparent text-blue-200 hover:text-white">Cardápio</button>
-          <button onclick="mudarAbaPrincipal('financeiro')" id="nav-financeiro" class="nav-btn px-4 py-2.5 border-b-2 border-transparent text-blue-200 hover:text-white">Financeiro (10%)</button>
-          <button onclick="mudarAbaPrincipal('config')" id="nav-config" class="nav-btn px-4 py-2.5 border-b-2 border-transparent text-blue-200 hover:text-white">Configurações</button>
+          <button onclick="mudarAbaPrincipal('pedidos')" id="nav-pedidos" class="nav-btn px-4 py-2.5 border-b-2 border-gaifu-yellow text-white font-bold">Pedidos</button>
+          <button onclick="mudarAbaPrincipal('vendas')" id="nav-vendas" class="nav-btn px-4 py-2.5 border-b-2 border-transparent text-blue-100 hover:text-white">Resumo de Vendas</button>
+          <button onclick="mudarAbaPrincipal('clientes')" id="nav-clientes" class="nav-btn px-4 py-2.5 border-b-2 border-transparent text-blue-100 hover:text-white">Clientes e Limpeza</button>
+          <button onclick="mudarAbaPrincipal('cardapio')" id="nav-cardapio" class="nav-btn px-4 py-2.5 border-b-2 border-transparent text-blue-100 hover:text-white">Cardápio</button>
+          <button onclick="mudarAbaPrincipal('financeiro')" id="nav-financeiro" class="nav-btn px-4 py-2.5 border-b-2 border-transparent text-blue-100 hover:text-white">Financeiro (10%)</button>
+          <button onclick="mudarAbaPrincipal('config')" id="nav-config" class="nav-btn px-4 py-2.5 border-b-2 border-transparent text-blue-100 hover:text-white">Configurações</button>
         </div>
       </nav>
     </header>
 
-    <main class="max-w-6xl mx-auto p-4">
+    <main class="max-w-6xl w-full mx-auto p-4 flex-1">
 
-      <!-- ALERTA DE SUSPENSÃO (EXIBIDO QUANDO ATIVADO PELO MASTER) -->
+      <!-- ALERTA DE SUSPENSAO -->
       <div id="alertaSuspensaoGestor" class="hidden mb-4 bg-red-50 border-2 border-red-500 text-red-900 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <p id="alertaSuspensaoTitulo" class="font-bold text-sm uppercase"></p>
@@ -95,24 +126,20 @@
         </button>
       </div>
 
-      <!-- ================================================== -->
-      <!-- ABA 1: GESTÃO DE PEDIDOS (COM SUB-ABAS DE STATUS)  -->
-      <!-- ================================================== -->
+      <!-- ABA 1: GESTAO DE PEDIDOS -->
       <section id="aba-pedidos" class="aba-conteudo">
         <div id="tabsStatusPedidos" class="flex gap-2 overflow-x-auto pb-2 mb-4"></div>
         <div id="listaPedidosStatus" class="grid md:grid-cols-2 gap-4"></div>
       </section>
 
-      <!-- ================================================== -->
-      <!-- ABA 2: RESUMO DE VENDAS E RECEBIMENTOS             -->
-      <!-- ================================================== -->
+      <!-- ABA 2: RESUMO DE VENDAS -->
       <section id="aba-vendas" class="aba-conteudo hidden">
         <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 mb-4">
-          <h2 class="font-bold text-blue-900 mb-3">Filtro de Período</h2>
+          <h2 class="font-bold text-gaifu-blue mb-3">Filtro de Período</h2>
           <div class="flex flex-wrap gap-2 mb-3">
-            <button onclick="filtrarVendasRapido('hoje')" class="px-3 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-blue-100 rounded-lg">Hoje</button>
-            <button onclick="filtrarVendasRapido('semana')" class="px-3 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-blue-100 rounded-lg">Últimos 7 dias</button>
-            <button onclick="filtrarVendasRapido('mes')" class="px-3 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-blue-100 rounded-lg">Este Mês</button>
+            <button onclick="filtrarVendasRapido('hoje')" class="px-3 py-1.5 text-xs font-semibold bg-gaifu-light text-gaifu-blue hover:bg-gaifu-yellow rounded-lg">Hoje</button>
+            <button onclick="filtrarVendasRapido('semana')" class="px-3 py-1.5 text-xs font-semibold bg-gaifu-light text-gaifu-blue hover:bg-gaifu-yellow rounded-lg">Últimos 7 dias</button>
+            <button onclick="filtrarVendasRapido('mes')" class="px-3 py-1.5 text-xs font-semibold bg-gaifu-light text-gaifu-blue hover:bg-gaifu-yellow rounded-lg">Este Mês</button>
           </div>
           <div class="flex flex-wrap items-end gap-3">
             <div>
@@ -123,19 +150,18 @@
               <label class="block text-xs text-slate-500">Data Final</label>
               <input id="vendaDataFim" type="date" class="border rounded-lg p-2 text-sm">
             </div>
-            <button onclick="carregarResumoVendas()" class="bg-blue-900 text-white px-4 py-2 rounded-lg text-sm font-semibold">Aplicar Filtro</button>
+            <button onclick="carregarResumoVendas()" class="bg-gaifu-blue text-white px-4 py-2 rounded-lg text-sm font-semibold">Aplicar Filtro</button>
           </div>
         </div>
 
-        <!-- Cards de Totais -->
         <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
           <div class="bg-white p-4 rounded-xl border border-slate-200">
             <p class="text-xs text-slate-500">Total Recebido (Pago)</p>
-            <p id="resTotalRecebido" class="text-2xl font-bold text-emerald-700 mt-1">R$ 0,00</p>
+            <p id="resTotalRecebido" class="text-2xl font-bold text-gaifu-blue mt-1">R$ 0,00</p>
           </div>
           <div class="bg-white p-4 rounded-xl border border-slate-200">
             <p class="text-xs text-slate-500">Pedidos Entregues e Pagos</p>
-            <p id="resQtdPagos" class="text-2xl font-bold text-blue-900 mt-1">0</p>
+            <p id="resQtdPagos" class="text-2xl font-bold text-slate-800 mt-1">0</p>
           </div>
           <div class="bg-white p-4 rounded-xl border border-slate-200">
             <p class="text-xs text-slate-500">Entregues Aguardando Baixa</p>
@@ -147,16 +173,13 @@
           </div>
         </div>
 
-        <!-- Detalhamento por Meio de Pagamento -->
         <div class="bg-white p-4 rounded-xl border border-slate-200">
-          <h3 class="font-bold text-blue-900 mb-3 text-sm">Recebimentos por Forma de Pagamento</h3>
+          <h3 class="font-bold text-gaifu-blue mb-3 text-sm">Recebimentos por Forma de Pagamento</h3>
           <div id="resPorPagamento" class="grid sm:grid-cols-2 md:grid-cols-4 gap-3 text-sm"></div>
         </div>
       </section>
 
-      <!-- ================================================== -->
-      <!-- ABA 3: HISTÓRICO DE CLIENTES E LIMPEZA (> 15 DIAS) -->
-      <!-- ================================================== -->
+      <!-- ABA 3: HISTORICO DE CLIENTES E LIMPEZA -->
       <section id="aba-clientes" class="aba-conteudo hidden">
         <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 mb-4 flex flex-wrap justify-between items-end gap-3">
           <div class="flex flex-wrap gap-2 flex-1">
@@ -180,7 +203,7 @@
 
         <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
           <table class="w-full text-left text-sm">
-            <thead class="bg-slate-50 border-b text-xs uppercase text-slate-500">
+            <thead class="bg-gaifu-light border-b text-xs uppercase text-gaifu-blue">
               <tr>
                 <th class="p-3">Data</th>
                 <th class="p-3">Pedido</th>
@@ -195,22 +218,18 @@
         </div>
       </section>
 
-      <!-- ================================================== -->
-      <!-- ABA 4: GESTÃO DE CARDÁPIO (COM FOTOS E VARIAÇÕES)  -->
-      <!-- ================================================== -->
+      <!-- ABA 4: GESTAO DE CARDAPIO -->
       <section id="aba-cardapio" class="aba-conteudo hidden">
         <div class="flex justify-between items-center mb-4">
-          <h2 class="font-bold text-lg text-blue-900">Itens do Cardápio</h2>
-          <button onclick="abrirModalCadastroProduto()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold px-4 py-2 rounded-lg">
+          <h2 class="font-bold text-lg text-gaifu-blue">Itens do Cardápio</h2>
+          <button onclick="abrirModalCadastroProduto()" class="bg-gaifu-yellow hover:bg-gaifu-yellowDark text-gaifu-blue text-sm font-bold px-4 py-2 rounded-lg shadow-sm">
             + Novo Item
           </button>
         </div>
         <div id="listaCardapioGestor" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
       </section>
 
-      <!-- ================================================== -->
-      <!-- ABA 5: FINANCEIRO (COMISSÃO 10% E GUIA PIX)        -->
-      <!-- ================================================== -->
+      <!-- ABA 5: FINANCEIRO (10%) -->
       <section id="aba-financeiro" class="aba-conteudo hidden">
         <div class="bg-white p-4 rounded-xl border border-slate-200 mb-4 flex flex-wrap justify-between items-center gap-3">
           <div class="flex items-center gap-2">
@@ -218,20 +237,19 @@
             <input id="finMesRef" type="month" onchange="carregarFinanceiro()" class="border rounded-lg p-2 text-sm">
           </div>
           <div class="flex flex-wrap gap-2">
-            <button onclick="marcarTodasComissoesPagas()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-lg">
+            <button onclick="marcarTodasComissoesPagas()" class="bg-gaifu-yellow hover:bg-gaifu-yellowDark text-gaifu-blue text-xs font-bold px-4 py-2.5 rounded-lg">
               Marcar Mês como Quitado
             </button>
-            <button onclick="abrirGuiaPagamento()" class="bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold px-4 py-2.5 rounded-lg">
+            <button onclick="abrirGuiaPagamento()" class="bg-gaifu-blue hover:bg-gaifu-dark text-white text-xs font-bold px-4 py-2.5 rounded-lg">
               Gerar Guia de Pagamento (Pix)
             </button>
           </div>
         </div>
 
-        <!-- Resumo do Extrato -->
         <div class="grid sm:grid-cols-3 gap-3 mb-4">
           <div class="bg-white p-4 rounded-xl border border-slate-200">
             <p class="text-xs text-slate-500">Vendas Pagas no Mês</p>
-            <p id="finTotalVendido" class="text-xl font-bold text-blue-900 mt-1">R$ 0,00</p>
+            <p id="finTotalVendido" class="text-xl font-bold text-gaifu-blue mt-1">R$ 0,00</p>
           </div>
           <div class="bg-white p-4 rounded-xl border border-slate-200">
             <p class="text-xs text-slate-500">Comissão 10% Pendente</p>
@@ -243,10 +261,9 @@
           </div>
         </div>
 
-        <!-- Extrato item a item -->
         <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
           <table class="w-full text-left text-sm">
-            <thead class="bg-slate-50 border-b text-xs uppercase text-slate-500">
+            <thead class="bg-gaifu-light border-b text-xs uppercase text-gaifu-blue">
               <tr>
                 <th class="p-3">Data</th>
                 <th class="p-3">Pedido</th>
@@ -262,12 +279,10 @@
         </div>
       </section>
 
-      <!-- ================================================== -->
-      <!-- ABA 6: CONFIGURAÇÕES DA LOJA                       -->
-      <!-- ================================================== -->
+      <!-- ABA 6: CONFIGURACOES DA LOJA -->
       <section id="aba-config" class="aba-conteudo hidden">
         <div class="bg-white p-6 rounded-xl border border-slate-200 max-w-lg space-y-4">
-          <h2 class="font-bold text-lg text-blue-900">Configurações do Estabelecimento</h2>
+          <h2 class="font-bold text-lg text-gaifu-blue">Configurações do Estabelecimento</h2>
           <div>
             <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Nome da Loja</label>
             <input id="cfgNome" type="text" class="w-full border rounded-lg p-2.5 text-sm">
@@ -291,7 +306,7 @@
             <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Senha do Painel</label>
             <input id="cfgSenha" type="text" class="w-full border rounded-lg p-2.5 text-sm">
           </div>
-          <button onclick="salvarConfiguracoesLoja()" class="bg-blue-900 hover:bg-blue-800 text-white font-bold px-6 py-2.5 rounded-lg text-sm">
+          <button onclick="salvarConfiguracoesLoja()" class="bg-gaifu-blue hover:bg-gaifu-dark text-white font-bold px-6 py-2.5 rounded-lg text-sm">
             Salvar Alterações
           </button>
         </div>
@@ -300,23 +315,29 @@
     </main>
   </div>
 
-  <!-- POP-UP DE NOVO PEDIDO (OTIMIZADO PARA TABLET) -->
+  <!-- Rodape -->
+  <footer class="w-full text-center py-4 mt-4">
+    <p class="text-sm font-bold text-gaifu-blue tracking-wide">gaifu</p>
+    <p class="text-[11px] text-slate-400 mt-0.5">Rivaldo Florencio</p>
+  </footer>
+
+  <!-- POP-UP DE NOVO PEDIDO (TABLET) -->
   <div id="modalNovoPedido" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden border-4 border-emerald-500">
-      <div class="bg-emerald-600 text-white px-5 py-4 flex justify-between items-center">
+    <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden border-4 border-gaifu-yellow">
+      <div class="bg-gaifu-blue text-white px-5 py-4 flex justify-between items-center">
         <div>
-          <p class="text-xs font-bold uppercase tracking-wider text-emerald-100">Alerta de Delivery</p>
+          <p class="text-xs font-bold uppercase tracking-wider text-gaifu-yellow">Alerta de Delivery</p>
           <h3 id="npTitulo" class="text-xl font-bold">Novo Pedido #0</h3>
         </div>
-        <span id="npTipoBadge" class="bg-white text-emerald-800 text-xs font-bold px-3 py-1 rounded-full">ENTREGA</span>
+        <span id="npTipoBadge" class="bg-gaifu-yellow text-gaifu-blue text-xs font-bold px-3 py-1 rounded-full">ENTREGA</span>
       </div>
 
       <div class="p-5 space-y-3 text-sm max-h-[65vh] overflow-y-auto">
-        <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-1">
+        <div class="bg-gaifu-light p-3 rounded-lg border border-gaifu-blue/15 space-y-1">
           <p><strong>Cliente:</strong> <span id="npCliente"></span></p>
           <p><strong>WhatsApp:</strong> <span id="npWhats"></span></p>
           <p><strong>Endereço:</strong> <span id="npEndereco"></span></p>
-          <p class="text-blue-900 font-semibold pt-1"><strong>Pagamento:</strong> <span id="npPagamento"></span></p>
+          <p class="text-gaifu-blue font-semibold pt-1"><strong>Pagamento:</strong> <span id="npPagamento"></span></p>
         </div>
 
         <div>
@@ -324,9 +345,9 @@
           <ul id="npItens" class="divide-y border-y border-slate-200 py-1 text-sm"></ul>
         </div>
 
-        <div class="flex justify-between items-center text-base font-bold text-blue-900 pt-1">
+        <div class="flex justify-between items-center text-base font-bold text-gaifu-blue pt-1">
           <span>Total do Pedido:</span>
-          <span id="npTotal" class="text-xl text-emerald-700">R$ 0,00</span>
+          <span id="npTotal" class="text-xl">R$ 0,00</span>
         </div>
       </div>
 
@@ -334,7 +355,7 @@
         <button onclick="imprimirPedidoPopup()" class="flex-1 bg-slate-800 hover:bg-slate-900 text-white font-bold py-3 px-4 rounded-xl text-sm">
           Imprimir (58mm)
         </button>
-        <button onclick="aprovarPedidoPopup()" class="flex-1 bg-blue-900 hover:bg-blue-800 text-white font-bold py-3 px-4 rounded-xl text-sm">
+        <button onclick="aprovarPedidoPopup()" class="flex-1 bg-gaifu-blue hover:bg-gaifu-dark text-white font-bold py-3 px-4 rounded-xl text-sm">
           Aprovar Pedido
         </button>
         <button onclick="fecharPopupNovoPedido()" class="w-full sm:w-auto bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-3 px-4 rounded-xl text-sm">
@@ -344,11 +365,11 @@
     </div>
   </div>
 
-  <!-- MODAL: CADASTRAR / EDITAR ITEM DO CARDÁPIO -->
+  <!-- MODAL: CADASTRAR / EDITAR ITEM DO CARDAPIO -->
   <div id="modalProdutoGestor" class="hidden fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-3">
     <div class="bg-white w-full max-w-lg rounded-xl p-5 max-h-[92vh] overflow-y-auto">
       <div class="flex justify-between items-center mb-4">
-        <h3 id="tituloModalProd" class="font-bold text-lg text-blue-900">Novo Item no Cardápio</h3>
+        <h3 id="tituloModalProd" class="font-bold text-lg text-gaifu-blue">Novo Item no Cardápio</h3>
         <button onclick="fecharModal('modalProdutoGestor')" class="text-slate-400 text-xl font-bold">&times;</button>
       </div>
 
@@ -365,11 +386,10 @@
           <input type="hidden" id="prodFotoUrlAtual">
         </div>
 
-        <!-- Variações de Sabor / Tamanho / Preço -->
         <div class="border-t pt-3">
           <div class="flex justify-between items-center mb-2">
             <label class="text-xs font-bold uppercase text-slate-500">Variações (Sabor, Tamanho e Preço)</label>
-            <button type="button" onclick="adicionarLinhaVariacao()" class="text-xs bg-slate-200 hover:bg-slate-300 px-2.5 py-1 rounded font-semibold">+ Adicionar</button>
+            <button type="button" onclick="adicionarLinhaVariacao()" class="text-xs bg-gaifu-light text-gaifu-blue hover:bg-gaifu-yellow px-2.5 py-1 rounded font-semibold">+ Adicionar</button>
           </div>
           <div id="containerVariacoes" class="space-y-2"></div>
         </div>
@@ -377,18 +397,18 @@
 
       <div class="mt-5 flex justify-end gap-2">
         <button onclick="fecharModal('modalProdutoGestor')" class="px-4 py-2 text-sm rounded-lg border">Cancelar</button>
-        <button onclick="salvarProduto()" id="btnSalvarProd" class="px-5 py-2 text-sm rounded-lg bg-emerald-600 text-white font-bold">Salvar Item</button>
+        <button onclick="salvarProduto()" id="btnSalvarProd" class="px-5 py-2 text-sm rounded-lg bg-gaifu-blue text-white font-bold">Salvar Item</button>
       </div>
     </div>
   </div>
 
-  <!-- MODAL: GUIA DE PAGAMENTO PIX (FORMATADA PARA A4) -->
+  <!-- MODAL: GUIA DE PAGAMENTO PIX (A4) -->
   <div id="modalGuiaPagamento" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3">
     <div id="areaImpressaoGuia" class="bg-white w-full max-w-2xl rounded-xl p-6 max-h-[92vh] overflow-y-auto shadow-2xl">
-      <div class="flex justify-between items-start border-b-2 border-blue-900 pb-3 mb-4">
+      <div class="flex justify-between items-start border-b-2 border-gaifu-blue pb-3 mb-4">
         <div>
-          <h2 class="text-xl font-bold text-blue-900">GUIA DE REPASSE MENSAL - 10%</h2>
-          <p class="text-xs text-slate-500">Taxa de intermediação de pedidos do sistema de delivery</p>
+          <h2 class="text-xl font-bold text-gaifu-blue">GUIA DE REPASSE MENSAL - 10%</h2>
+          <p class="text-xs text-slate-500">Taxa de intermediação de pedidos - gaifu</p>
         </div>
         <div class="text-right text-xs">
           <p><strong>Loja:</strong> <span id="guiaNomeLoja"></span></p>
@@ -397,11 +417,10 @@
         </div>
       </div>
 
-      <!-- Resumo Financeiro da Guia -->
-      <div class="grid grid-cols-3 gap-3 bg-slate-50 p-3 rounded-lg border border-slate-200 mb-4 text-center">
+      <div class="grid grid-cols-3 gap-3 bg-gaifu-light p-3 rounded-lg border border-gaifu-blue/20 mb-4 text-center">
         <div>
           <p class="text-xs text-slate-500">Pedidos Pendentes</p>
-          <p id="guiaQtdPedidos" class="font-bold text-lg text-blue-900">0</p>
+          <p id="guiaQtdPedidos" class="font-bold text-lg text-gaifu-blue">0</p>
         </div>
         <div>
           <p class="text-xs text-slate-500">Base de Cálculo (Vendas)</p>
@@ -409,21 +428,19 @@
         </div>
         <div>
           <p class="text-xs text-slate-500">Total a Pagar (10%)</p>
-          <p id="guiaValorTotal" class="font-bold text-xl text-emerald-700">R$ 0,00</p>
+          <p id="guiaValorTotal" class="font-bold text-xl text-gaifu-blue">R$ 0,00</p>
         </div>
       </div>
 
-      <!-- Dados Pix -->
-      <div class="border-2 border-emerald-600 bg-emerald-50/50 rounded-xl p-4 mb-4">
-        <p class="text-xs font-bold uppercase text-emerald-800 mb-1">Dados para Pagamento via PIX</p>
+      <div class="border-2 border-gaifu-blue bg-gaifu-light rounded-xl p-4 mb-4">
+        <p class="text-xs font-bold uppercase text-gaifu-blue mb-1">Dados para Pagamento via PIX</p>
         <p class="text-sm"><strong>Chave Pix (CPF):</strong> <span id="guiaChavePix" class="font-mono font-bold text-base"></span></p>
         <p class="text-sm"><strong>Favorecido:</strong> <span id="guiaBeneficiario"></span></p>
-        <button onclick="copiarChavePix()" class="no-print mt-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1.5 rounded">
+        <button onclick="copiarChavePix()" class="no-print mt-2 bg-gaifu-yellow hover:bg-gaifu-yellowDark text-gaifu-blue text-xs font-bold px-3 py-1.5 rounded">
           Copiar Chave Pix
         </button>
       </div>
 
-      <!-- Extrato Compacto dos Pedidos na Guia -->
       <div class="mb-4">
         <p class="text-xs font-bold uppercase text-slate-500 mb-1.5">Extrato de Pedidos Incluídos</p>
         <table class="w-full text-xs border-collapse border border-slate-200">
@@ -442,20 +459,18 @@
 
       <div class="no-print flex justify-end gap-2 border-t pt-4">
         <button onclick="fecharModal('modalGuiaPagamento')" class="px-4 py-2 text-sm border rounded-lg">Fechar</button>
-        <button onclick="window.print()" class="px-5 py-2 text-sm bg-blue-900 text-white font-bold rounded-lg">Imprimir / Salvar PDF (A4)</button>
+        <button onclick="window.print()" class="px-5 py-2 text-sm bg-gaifu-blue text-white font-bold rounded-lg">Imprimir / Salvar PDF (A4)</button>
       </div>
     </div>
   </div>
 
   <script>
-    // Variáveis globais de estado
     let lojasDisponiveis = [];
     let lojaLogada = null;
     let todosPedidos = [];
     let statusAbaAtual = 'novo';
     let pedidosPendentesGuia = [];
 
-    // Controle de alerta de novos pedidos e áudio no tablet
     let primeiraCargaPedidos = true;
     let idsPedidosConhecidos = new Set();
     let pedidoAtualPopup = null;
@@ -463,10 +478,8 @@
     let canalRealtime = null;
     let audioCtx = null;
 
-    // Ordem das abas de status (sem a etapa "embalando")
     const ORDEM_STATUS = ['novo', 'aprovado', 'preparando', 'em_rota', 'entregue', 'cancelado'];
 
-    // Inicialização ao abrir a página
     carregarLojasLogin();
 
     async function carregarLojasLogin() {
@@ -492,7 +505,6 @@
         liberarAudioTablet();
         if (!audioCtx) return;
         const agora = audioCtx.currentTime;
-        // Dois bips curtos para chamar atenção no balcão/tablet
         [0, 0.25].forEach((atraso, idx) => {
           const osc = audioCtx.createOscillator();
           const ganho = audioCtx.createGain();
@@ -506,6 +518,17 @@
           osc.stop(agora + atraso + 0.22);
         });
       } catch (e) {}
+    }
+
+    async function ativarNotificacoesGestor() {
+      if (!lojaLogada) return;
+      const res = await ativarPushNativo({ tipo: 'gestor', loja_id: lojaLogada.id, whatsapp: lojaLogada.whatsapp || null });
+      if (res.ok) {
+        document.getElementById('btnPushGestor').textContent = 'Notificações Ativas';
+        alert('Notificações ativadas para esta loja!');
+      } else {
+        alert(res.motivo || 'Não foi possível ativar as notificações.');
+      }
     }
 
     function fazerLogin() {
@@ -541,6 +564,11 @@
       preencherFormularioConfig();
       verificarAlertaSuspensao();
 
+      if ('Notification' in window && Notification.permission === 'granted') {
+        document.getElementById('btnPushGestor').textContent = 'Notificações Ativas';
+        sincronizarPushSilencioso({ tipo: 'gestor', loja_id: lojaLogada.id, whatsapp: lojaLogada.whatsapp || null });
+      }
+
       const hoje = new Date();
       const mesAtual = hoje.toISOString().slice(0, 7);
       document.getElementById('finMesRef').value = mesAtual;
@@ -550,7 +578,6 @@
       carregarCardapioGestor();
       ativarRealtimeGestor();
 
-      // Verificação periódica de segurança (15s) para tablets com Wi-Fi instável
       if (intervaloChecagem) clearInterval(intervaloChecagem);
       intervaloChecagem = setInterval(() => {
         if (lojaLogada) {
@@ -603,7 +630,7 @@
       const btn = document.getElementById('btnToggleLoja');
       if (lojaLogada.aberta) {
         btn.textContent = 'LOJA ABERTA';
-        btn.className = 'text-xs font-bold px-3 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white';
+        btn.className = 'text-xs font-bold px-3 py-1.5 rounded-full bg-gaifu-yellow hover:bg-gaifu-yellowDark text-gaifu-blue';
       } else {
         btn.textContent = 'LOJA FECHADA';
         btn.className = 'text-xs font-bold px-3 py-1.5 rounded-full bg-red-500 hover:bg-red-600 text-white';
@@ -624,12 +651,12 @@
       document.getElementById('aba-' + aba).classList.remove('hidden');
 
       document.querySelectorAll('.nav-btn').forEach(b => {
-        b.classList.remove('border-emerald-400', 'text-white');
-        b.classList.add('border-transparent', 'text-blue-200');
+        b.classList.remove('border-gaifu-yellow', 'text-white', 'font-bold');
+        b.classList.add('border-transparent', 'text-blue-100');
       });
       const ativo = document.getElementById('nav-' + aba);
-      ativo.classList.add('border-emerald-400', 'text-white');
-      ativo.classList.remove('border-transparent', 'text-blue-200');
+      ativo.classList.add('border-gaifu-yellow', 'text-white', 'font-bold');
+      ativo.classList.remove('border-transparent', 'text-blue-100');
 
       if (aba === 'vendas') carregarResumoVendas();
       if (aba === 'clientes') renderizarTabelaClientes();
@@ -637,9 +664,6 @@
       if (aba === 'cardapio') carregarCardapioGestor();
     }
 
-    // ==================================================
-    // FORMATAÇÃO DE PAGAMENTO E TROCO
-    // ==================================================
     function formatarTextoPagamento(p) {
       let texto = p.forma_pagamento || 'Não informado';
       if (p.forma_pagamento === 'Dinheiro') {
@@ -654,7 +678,7 @@
     }
 
     // ==================================================
-    // IMPRESSÃO TÉRMICA 58MM (RAWBT ANDROID + FALLBACK PC)
+    // IMPRESSAO TERMICA 58MM (RAWBT ANDROID + FALLBACK PC)
     // ==================================================
     function removerAcentos(str) {
       return String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -716,11 +740,9 @@
       const ehAndroid = /Android/i.test(navigator.userAgent);
 
       if (ehAndroid) {
-        // Envia diretamente para o aplicativo RawBT no Android (58mm)
         const base64 = btoa(unescape(encodeURIComponent(textoCupom)));
         window.location.href = 'rawbt:base64,' + base64;
       } else {
-        // Alternativa para impressão 58mm caso esteja acessando pelo computador
         const janela = window.open('', '_blank', 'width=320,height=600');
         janela.document.write(`
           <html>
@@ -743,7 +765,7 @@
     }
 
     // ==================================================
-    // POP-UP DE NOVO PEDIDO NO TABLET
+    // POP-UP DE NOVO PEDIDO
     // ==================================================
     function abrirPopupNovoPedido(p) {
       pedidoAtualPopup = p;
@@ -783,7 +805,7 @@
     }
 
     // ==================================================
-    // PEDIDOS, STATUS, PAGAMENTO/TROCO E WHATSAPP
+    // PEDIDOS, STATUS E PUSH AUTOMATICO PARA O CLIENTE
     // ==================================================
     async function carregarPedidos() {
       if (!lojaLogada) return;
@@ -795,7 +817,6 @@
 
       const listaNova = data || [];
 
-      // Identifica se entrou algum pedido novo após o carregamento inicial
       if (primeiraCargaPedidos) {
         listaNova.forEach(p => idsPedidosConhecidos.add(p.id));
         primeiraCargaPedidos = false;
@@ -820,9 +841,9 @@
         const qtd = todosPedidos.filter(p => p.status === st).length;
         const ativo = st === statusAbaAtual;
         return `
-          <button onclick="selecionarStatusAba('${st}')" class="px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap flex items-center gap-1.5 border transition ${ativo ? 'bg-blue-900 text-white border-blue-900' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">
+          <button onclick="selecionarStatusAba('${st}')" class="px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap flex items-center gap-1.5 border transition ${ativo ? 'bg-gaifu-blue text-white border-gaifu-blue' : 'bg-white text-slate-700 border-slate-200 hover:bg-gaifu-light'}">
             <span>${STATUS_MAP[st].label}</span>
-            <span class="px-1.5 py-0.5 rounded-full text-[10px] ${ativo ? 'bg-emerald-500 text-white' : 'bg-slate-200 text-slate-700'}">${qtd}</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] ${ativo ? 'bg-gaifu-yellow text-gaifu-blue' : 'bg-slate-200 text-slate-700'}">${qtd}</span>
           </button>
         `;
       }).join('');
@@ -853,29 +874,27 @@
 
         const textoPagamento = formatarTextoPagamento(p);
 
-        // Botões de ação conforme o status atual
         let acoesHtml = '';
         if (p.status === 'novo') {
           acoesHtml = `
-            <button onclick="alterarStatusPedido(${p.id}, 'aprovado')" class="flex-1 bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold py-2 rounded-lg">Aprovar Pedido</button>
+            <button onclick="alterarStatusPedido(${p.id}, 'aprovado')" class="flex-1 bg-gaifu-blue hover:bg-gaifu-dark text-white text-xs font-bold py-2 rounded-lg">Aprovar Pedido</button>
             <button onclick="alterarStatusPedido(${p.id}, 'cancelado')" class="px-3 bg-red-100 hover:bg-red-200 text-red-700 text-xs font-bold py-2 rounded-lg">Cancelar</button>
           `;
         } else if (p.status === 'aprovado') {
-          acoesHtml = `<button onclick="alterarStatusPedido(${p.id}, 'preparando')" class="flex-1 bg-indigo-700 text-white text-xs font-bold py-2 rounded-lg">Mover para: Em preparação</button>`;
+          acoesHtml = `<button onclick="alterarStatusPedido(${p.id}, 'preparando')" class="flex-1 bg-gaifu-blue hover:bg-gaifu-dark text-white text-xs font-bold py-2 rounded-lg">Mover para: Em preparação</button>`;
         } else if (p.status === 'preparando') {
           const prox = p.tipo_entrega === 'entrega' ? 'em_rota' : 'entregue';
           const labelProx = p.tipo_entrega === 'entrega' ? 'Saiu para Entrega' : 'Marcar como Entregue (Retirada)';
-          acoesHtml = `<button onclick="alterarStatusPedido(${p.id}, '${prox}')" class="flex-1 bg-sky-700 text-white text-xs font-bold py-2 rounded-lg">${labelProx}</button>`;
+          acoesHtml = `<button onclick="alterarStatusPedido(${p.id}, '${prox}')" class="flex-1 bg-gaifu-blue hover:bg-gaifu-dark text-white text-xs font-bold py-2 rounded-lg">${labelProx}</button>`;
         } else if (p.status === 'em_rota') {
-          acoesHtml = `<button onclick="alterarStatusPedido(${p.id}, 'entregue')" class="flex-1 bg-emerald-600 text-white text-xs font-bold py-2 rounded-lg">Confirmar Entrega</button>`;
+          acoesHtml = `<button onclick="alterarStatusPedido(${p.id}, 'entregue')" class="flex-1 bg-gaifu-yellow hover:bg-gaifu-yellowDark text-gaifu-blue text-xs font-bold py-2 rounded-lg">Confirmar Entrega</button>`;
         }
 
-        // Área de lançamento de recebimento exclusiva para pedidos entregues
         let recebimentoHtml = '';
         if (p.status === 'entregue') {
           if (p.pago) {
             recebimentoHtml = `
-              <div class="mt-3 bg-emerald-50 border border-emerald-200 p-2.5 rounded-lg text-xs text-emerald-800 flex justify-between items-center">
+              <div class="mt-3 bg-gaifu-light border border-gaifu-blue/20 p-2.5 rounded-lg text-xs text-gaifu-blue flex justify-between items-center">
                 <span><strong>Pago via ${p.forma_pagamento}</strong></span>
                 <span>Reserva 10%: <strong>${formatarMoeda(p.valor_comissao)}</strong></span>
               </div>
@@ -884,13 +903,13 @@
             const formas = ['Pix', 'Dinheiro', 'Cartão de Crédito', 'Cartão de Débito'];
             const optionsPgto = formas.map(f => `<option value="${f}" ${p.forma_pagamento === f ? 'selected' : ''}>${f}</option>`).join('');
             recebimentoHtml = `
-              <div class="mt-3 bg-amber-50 border border-amber-200 p-3 rounded-lg">
-                <p class="text-xs font-bold text-amber-900 mb-2">Lançar Recebimento do Cliente:</p>
+              <div class="mt-3 bg-gaifu-yellow/25 border border-gaifu-yellow p-3 rounded-lg">
+                <p class="text-xs font-bold text-gaifu-blue mb-2">Lançar Recebimento do Cliente:</p>
                 <div class="flex gap-2">
                   <select id="pgto-${p.id}" class="flex-1 border rounded p-1.5 text-xs bg-white">
                     ${optionsPgto}
                   </select>
-                  <button onclick="lancarRecebimento(${p.id}, ${p.total})" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1.5 rounded">
+                  <button onclick="lancarRecebimento(${p.id}, ${p.total})" class="bg-gaifu-blue hover:bg-gaifu-dark text-white text-xs font-bold px-3 py-1.5 rounded">
                     Confirmar Pgto
                   </button>
                 </div>
@@ -904,10 +923,10 @@
             <div>
               <div class="flex justify-between items-start mb-2">
                 <div>
-                  <span class="font-bold text-blue-900">Pedido #${p.id}</span>
+                  <span class="font-bold text-gaifu-blue">Pedido #${p.id}</span>
                   <span class="text-xs text-slate-400 ml-2">${new Date(p.created_at).toLocaleString('pt-BR')}</span>
                 </div>
-                <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-gaifu-light text-gaifu-blue">
                   ${p.tipo_entrega === 'entrega' ? 'ENTREGA' : 'RETIRADA'}
                 </span>
               </div>
@@ -915,7 +934,7 @@
               <div class="text-xs text-slate-600 mb-2 space-y-1">
                 <p><strong>Cliente:</strong> ${p.cliente_nome} - <strong>WhatsApp:</strong> ${p.cliente_whatsapp}</p>
                 <p><strong>Endereço:</strong> ${p.endereco || 'Retirada na loja'}</p>
-                <p class="bg-blue-50 text-blue-900 px-2 py-1 rounded border border-blue-100">
+                <p class="bg-gaifu-light text-gaifu-blue px-2 py-1 rounded border border-gaifu-blue/15">
                   <strong>Pagamento:</strong> ${textoPagamento}
                 </p>
               </div>
@@ -924,7 +943,7 @@
 
               <div class="flex justify-between text-xs text-slate-600">
                 <span>Taxa de entrega: ${formatarMoeda(p.taxa_entrega)}</span>
-                <span class="font-bold text-sm text-blue-900">Total: ${formatarMoeda(p.total)}</span>
+                <span class="font-bold text-sm text-gaifu-blue">Total: ${formatarMoeda(p.total)}</span>
               </div>
             </div>
 
@@ -935,7 +954,7 @@
                 <button onclick="imprimirPedido(${p.id})" title="Imprimir na impressora térmica 58mm (RawBT)" class="px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-lg">
                   Imprimir
                 </button>
-                <button onclick="abrirWhatsAppCliente(${p.id})" title="Enviar status no WhatsApp" class="px-3 py-2 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-bold rounded-lg">
+                <button onclick="abrirWhatsAppCliente(${p.id})" title="Enviar status no WhatsApp" class="px-3 py-2 bg-gaifu-light hover:bg-gaifu-yellow text-gaifu-blue text-xs font-bold rounded-lg">
                   WhatsApp
                 </button>
               </div>
@@ -945,8 +964,9 @@
       }).join('');
     }
 
-    // Atualiza o status no banco sem abrir o WhatsApp automaticamente
+    // Atualiza o status no banco e envia notificacao Web Push automatica para o cliente
     async function alterarStatusPedido(pedidoId, novoStatus) {
+      const pedido = todosPedidos.find(p => p.id === pedidoId);
       const { error } = await supabaseClient
         .from('pedidos')
         .update({ status: novoStatus })
@@ -954,10 +974,20 @@
 
       if (error) return alert('Erro ao atualizar status: ' + error.message);
 
+      if (pedido && pedido.cliente_whatsapp) {
+        const infoSt = STATUS_MAP[novoStatus] || { label: novoStatus, msg: 'Seu pedido foi atualizado.' };
+        dispararPushEdge({
+          alvo: 'cliente_unico',
+          whatsapp: pedido.cliente_whatsapp,
+          title: `${lojaLogada.nome} - Pedido #${pedidoId}`,
+          body: `${infoSt.label}: ${infoSt.msg}`,
+          url: '/'
+        });
+      }
+
       await carregarPedidos();
     }
 
-    // Dispara a mensagem no WhatsApp somente quando o gestor clica no botão WhatsApp
     function abrirWhatsAppCliente(pedidoId, statusForcado) {
       const p = todosPedidos.find(item => item.id === pedidoId);
       if (!p) return;
@@ -985,9 +1015,6 @@
       await carregarPedidos();
     }
 
-    // ==================================================
-    // RESUMO DE VENDAS POR PERÍODO
-    // ==================================================
     function filtrarVendasRapido(tipo) {
       const hoje = new Date();
       const fim = hoje.toISOString().slice(0, 10);
@@ -1039,16 +1066,13 @@
         return;
       }
       container.innerHTML = chaves.map(f => `
-        <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
-          <p class="text-xs text-slate-500">${f}</p>
-          <p class="font-bold text-blue-900 text-base">${formatarMoeda(porForma[f])}</p>
+        <div class="bg-gaifu-light p-3 rounded-lg border border-gaifu-blue/15">
+          <p class="text-xs text-slate-600">${f}</p>
+          <p class="font-bold text-gaifu-blue text-base">${formatarMoeda(porForma[f])}</p>
         </div>
       `).join('');
     }
 
-    // ==================================================
-    // HISTÓRICO DE CLIENTES E LIMPEZA (+15 DIAS)
-    // ==================================================
     function renderizarTabelaClientes() {
       const texto = document.getElementById('filtroClienteTexto').value.toLowerCase();
       const st = document.getElementById('filtroClienteStatus').value;
@@ -1068,15 +1092,15 @@
       tbody.innerHTML = filtrados.map(p => `
         <tr class="hover:bg-slate-50">
           <td class="p-3 text-xs">${new Date(p.created_at).toLocaleDateString('pt-BR')}</td>
-          <td class="p-3 font-bold text-blue-900">#${p.id}</td>
+          <td class="p-3 font-bold text-gaifu-blue">#${p.id}</td>
           <td class="p-3">${p.cliente_nome}</td>
           <td class="p-3 text-xs">
-            <a href="https://wa.me/55${p.cliente_whatsapp}" target="_blank" class="text-emerald-700 font-semibold hover:underline">${p.cliente_whatsapp}</a>
+            <a href="https://wa.me/55${p.cliente_whatsapp}" target="_blank" class="text-gaifu-blue font-semibold hover:underline">${p.cliente_whatsapp}</a>
           </td>
           <td class="p-3 font-semibold">${formatarMoeda(p.total)}</td>
           <td class="p-3 text-xs">
             <span class="px-2 py-0.5 rounded-full font-bold ${STATUS_MAP[p.status]?.cor || ''}">${STATUS_MAP[p.status]?.label || p.status}</span>
-            ${p.pago ? `<span class="block text-[11px] text-emerald-700 mt-0.5">Pago (${p.forma_pagamento})</span>` : ''}
+            ${p.pago ? `<span class="block text-[11px] text-gaifu-blue mt-0.5">Pago (${p.forma_pagamento})</span>` : ''}
           </td>
         </tr>
       `).join('');
@@ -1103,9 +1127,6 @@
       renderizarTabelaClientes();
     }
 
-    // ==================================================
-    // GESTÃO DE CARDÁPIO (UPLOAD DE FOTO E VARIAÇÕES)
-    // ==================================================
     async function carregarCardapioGestor() {
       const { data } = await supabaseClient
         .from('produtos')
@@ -1125,17 +1146,17 @@
             ${p.foto_url ? `<img src="${p.foto_url}" class="w-full h-36 object-cover">` : '<div class="w-full h-24 bg-slate-100 flex items-center justify-center text-xs text-slate-400">Sem foto</div>'}
             <div class="p-3">
               <div class="flex justify-between items-start">
-                <h4 class="font-bold text-blue-900">${p.nome}</h4>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded ${p.ativo ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}">${p.ativo ? 'Ativo' : 'Inativo'}</span>
+                <h4 class="font-bold text-gaifu-blue">${p.nome}</h4>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded ${p.ativo ? 'bg-gaifu-yellow text-gaifu-blue' : 'bg-slate-200 text-slate-600'}">${p.ativo ? 'Ativo' : 'Inativo'}</span>
               </div>
               <p class="text-xs text-slate-500 mt-1">${p.descricao || ''}</p>
-              <p class="text-xs font-bold text-emerald-700 mt-2">
+              <p class="text-xs font-bold text-gaifu-blue mt-2">
                 ${p.variacoes?.length ? `${p.variacoes.length} variação(ões)` : formatarMoeda(p.preco_base)}
               </p>
             </div>
           </div>
           <div class="p-3 border-t bg-slate-50 flex gap-2">
-            <button onclick='editarProduto(${JSON.stringify(p).replace(/'/g, "&#39;")})' class="flex-1 text-xs bg-blue-900 text-white py-1.5 rounded font-semibold">Editar</button>
+            <button onclick='editarProduto(${JSON.stringify(p).replace(/'/g, "&#39;")})' class="flex-1 text-xs bg-gaifu-blue text-white py-1.5 rounded font-semibold">Editar</button>
             <button onclick="alternarAtivoProduto('${p.id}', ${!p.ativo})" class="px-3 text-xs border rounded font-semibold">${p.ativo ? 'Inativar' : 'Ativar'}</button>
           </div>
         </div>
@@ -1231,9 +1252,6 @@
       carregarCardapioGestor();
     }
 
-    // ==================================================
-    // ABA FINANCEIRA (COMISSÃO 10% E GUIA PIX)
-    // ==================================================
     function carregarFinanceiro() {
       const mesRef = document.getElementById('finMesRef').value;
       const pagosDoMes = todosPedidos.filter(p =>
@@ -1259,17 +1277,17 @@
       tbody.innerHTML = pagosDoMes.map(p => `
         <tr class="hover:bg-slate-50">
           <td class="p-3 text-xs">${new Date(p.created_at).toLocaleDateString('pt-BR')}</td>
-          <td class="p-3 font-bold text-blue-900">#${p.id}</td>
+          <td class="p-3 font-bold text-gaifu-blue">#${p.id}</td>
           <td class="p-3">${p.cliente_nome}</td>
           <td class="p-3">${formatarMoeda(p.total)}</td>
-          <td class="p-3 font-bold text-emerald-700">${formatarMoeda(p.valor_comissao)}</td>
+          <td class="p-3 font-bold text-gaifu-blue">${formatarMoeda(p.valor_comissao)}</td>
           <td class="p-3 text-xs">
-            <span class="px-2 py-0.5 rounded-full font-bold ${p.comissao_paga ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">
+            <span class="px-2 py-0.5 rounded-full font-bold ${p.comissao_paga ? 'bg-gaifu-yellow text-gaifu-blue' : 'bg-red-100 text-red-800'}">
               ${p.comissao_paga ? 'Quitado' : 'Pendente'}
             </span>
           </td>
           <td class="p-3 text-right">
-            <button onclick="alternarComissaoPaga(${p.id}, ${!p.comissao_paga})" class="text-xs font-semibold text-blue-900 hover:underline">
+            <button onclick="alternarComissaoPaga(${p.id}, ${!p.comissao_paga})" class="text-xs font-semibold text-gaifu-blue hover:underline">
               ${p.comissao_paga ? 'Desmarcar' : 'Marcar Quitado'}
             </button>
           </td>
@@ -1329,9 +1347,6 @@
       alert('Chave Pix copiada: ' + PLATAFORMA_CONFIG.chavePix);
     }
 
-    // ==================================================
-    // CONFIGURAÇÕES DA LOJA
-    // ==================================================
     function preencherFormularioConfig() {
       document.getElementById('cfgNome').value = lojaLogada.nome || '';
       document.getElementById('cfgHorario').value = lojaLogada.horario_funcionamento || '';
@@ -1358,7 +1373,6 @@
       alert('Configurações salvas com sucesso!');
     }
 
-    // Atualização em tempo real quando chegar novo pedido
     function ativarRealtimeGestor() {
       if (canalRealtime) supabaseClient.removeChannel(canalRealtime);
       canalRealtime = supabaseClient.channel('pedidos-gestor-' + lojaLogada.id)

@@ -1,21 +1,8 @@
 // Service Worker do aplicativo gaifu (PWA + Web Push Nativo)
-const CACHE_NAME = 'gaifu-v1';
-const ASSETS_ESSENCIAIS = [
-  '/',
-  '/index.html',
-  '/gestor.html',
-  '/admin.html',
-  '/config.js',
-  '/manifest.json',
-  '/icon-192.png',
-  '/icon-512.png',
-  '/logo.png'
-];
+const CACHE_NAME = 'gaifu-v2';
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS_ESSENCIAIS)).catch(() => {})
-  );
+// Ativa imediatamente sem travar esperando download de arquivos
+self.addEventListener('install', () => {
   self.skipWaiting();
 });
 
@@ -23,25 +10,18 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    ).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
-// Estrategia Network-First para sempre carregar a versao mais recente
+// Estrategia Network-First
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    fetch(event.request)
-      .then((res) => {
-        const clone = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        return res;
-      })
-      .catch(() => caches.match(event.request))
+    fetch(event.request).catch(() => caches.match(event.request))
   );
 });
 

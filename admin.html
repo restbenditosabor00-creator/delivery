@@ -162,7 +162,7 @@
             <p id="kpiQuitado" class="text-2xl font-bold text-emerald-700 mt-1">R$ 0,00</p>
           </div>
           <div class="bg-white p-4 rounded-xl border border-slate-200">
-            <p class="text-xs text-slate-500">Volume Total Vendido (Pago)</p>
+            <p class="text-xs text-slate-500">Volume Total Itens (s/ Frete)</p>
             <p id="kpiVendas" class="text-2xl font-bold text-gaifu-blue mt-1">R$ 0,00</p>
           </div>
           <div class="bg-white p-4 rounded-xl border border-slate-200">
@@ -174,7 +174,7 @@
         <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
           <div class="px-4 py-3 border-b bg-gaifu-light flex justify-between items-center">
             <h2 class="font-bold text-sm text-gaifu-blue">Consolidado por Loja</h2>
-            <span class="text-xs text-slate-500">Percentual calculado conforme cadastro individual de cada loja</span>
+            <span class="text-xs text-slate-500">Comissão calculada apenas sobre itens (sem frete)</span>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
@@ -183,7 +183,7 @@
                   <th class="p-3">Loja</th>
                   <th class="p-3 text-center">Comissão (%)</th>
                   <th class="p-3 text-center">Pedidos Pagos</th>
-                  <th class="p-3 text-right">Total Vendido</th>
+                  <th class="p-3 text-right">Itens (s/ Frete)</th>
                   <th class="p-3 text-right">Pendente</th>
                   <th class="p-3 text-right">Quitado</th>
                   <th class="p-3 text-right">Ações</th>
@@ -207,7 +207,7 @@
                   <th class="p-3">Loja</th>
                   <th class="p-3">Pedido</th>
                   <th class="p-3">Cliente</th>
-                  <th class="p-3 text-right">Valor Pago</th>
+                  <th class="p-3 text-right">Itens (s/ Frete)</th>
                   <th class="p-3 text-right">Comissão</th>
                   <th class="p-3 text-center">Situação</th>
                   <th class="p-3 text-right">Ação</th>
@@ -348,7 +348,6 @@
       </div>
       <input type="hidden" id="editLojaId">
 
-      <!-- Logo do Restaurante -->
       <div>
         <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Logo do Restaurante</label>
         <div class="flex items-center gap-3 mb-2">
@@ -404,7 +403,7 @@
       <div class="flex justify-between items-start border-b-2 border-gaifu-blue pb-3 mb-4">
         <div>
           <h2 id="guiaTitulo" class="text-xl font-bold text-gaifu-blue">GUIA DE REPASSE</h2>
-          <p class="text-xs text-slate-500">Taxa de intermediação de pedidos - gaifu</p>
+          <p class="text-xs text-slate-500">Taxa de intermediação sobre itens (sem frete) - gaifu</p>
         </div>
         <div class="text-right text-xs">
           <p><strong>Estabelecimento:</strong> <span id="guiaLoja"></span></p>
@@ -419,7 +418,7 @@
           <p id="guiaQtd" class="font-bold text-lg text-gaifu-blue">0</p>
         </div>
         <div>
-          <p class="text-xs text-slate-500">Base de Cálculo</p>
+          <p class="text-xs text-slate-500">Base de Cálculo (s/ Frete)</p>
           <p id="guiaBase" class="font-bold text-lg text-slate-700">R$ 0,00</p>
         </div>
         <div>
@@ -445,7 +444,7 @@
               <th class="border p-1.5 text-left">Data</th>
               <th class="border p-1.5 text-left">Origem / Pedido</th>
               <th class="border p-1.5 text-left">Cliente</th>
-              <th class="border p-1.5 text-right">Valor Venda</th>
+              <th class="border p-1.5 text-right">Itens (s/ Frete)</th>
               <th class="border p-1.5 text-right">Repasse</th>
             </tr>
           </thead>
@@ -461,7 +460,6 @@
   </div>
 
   <script>
-    // ALTERE AQUI A SUA SENHA PESSOAL DE ACESSO MASTER
     const SENHA_MASTER = 'admin2026';
 
     let todasLojas = [];
@@ -544,12 +542,21 @@
       return `${Number(pct || 0).toFixed(2).replace('.', ',')}%`;
     }
 
+    // Retorna o valor dos itens sem a taxa de entrega para evitar cobranca sobre o frete
+    function obterBaseComissaoPedido(pedido) {
+      const taxaEntrega = Number(pedido.taxa_entrega || 0);
+      if (pedido.subtotal !== null && pedido.subtotal !== undefined) {
+        return Math.max(0, Number(pedido.subtotal));
+      }
+      return Math.max(0, Number(pedido.total || 0) - taxaEntrega);
+    }
+
     function obterComissaoPedido(pedido) {
       if (pedido.valor_comissao !== null && pedido.valor_comissao !== undefined) {
         return Number(pedido.valor_comissao);
       }
       const loja = lojaPorId(pedido.loja_id);
-      return Number((Number(pedido.total || 0) * (obterPercentualLoja(loja) / 100)).toFixed(2));
+      return Number((obterBaseComissaoPedido(pedido) * (obterPercentualLoja(loja) / 100)).toFixed(2));
     }
 
     async function carregarPainelPush() {
@@ -675,13 +682,13 @@
     function renderizarTudo() {
       const pedidos = obterPedidosNoPeriodo();
 
-      const totalVendas = pedidos.reduce((acc, p) => acc + Number(p.total || 0), 0);
+      const totalItens = pedidos.reduce((acc, p) => acc + obterBaseComissaoPedido(p), 0);
       const totalPendente = pedidos.filter(p => !p.comissao_paga).reduce((acc, p) => acc + obterComissaoPedido(p), 0);
       const totalQuitado = pedidos.filter(p => p.comissao_paga).reduce((acc, p) => acc + obterComissaoPedido(p), 0);
 
       document.getElementById('kpiPendente').textContent = formatarMoeda(totalPendente);
       document.getElementById('kpiQuitado').textContent = formatarMoeda(totalQuitado);
-      document.getElementById('kpiVendas').textContent = formatarMoeda(totalVendas);
+      document.getElementById('kpiVendas').textContent = formatarMoeda(totalItens);
       document.getElementById('kpiQtd').textContent = `${pedidos.length} / ${todasLojas.length}`;
 
       renderizarResumoPorLoja(pedidos);
@@ -698,7 +705,7 @@
       tbody.innerHTML = todasLojas.map(loja => {
         const daLoja = pedidos.filter(p => p.loja_id === loja.id);
         const pctLoja = obterPercentualLoja(loja);
-        const vendas = daLoja.reduce((acc, p) => acc + Number(p.total || 0), 0);
+        const baseItens = daLoja.reduce((acc, p) => acc + obterBaseComissaoPedido(p), 0);
         const pendente = daLoja.filter(p => !p.comissao_paga).reduce((acc, p) => acc + obterComissaoPedido(p), 0);
         const quitado = daLoja.filter(p => p.comissao_paga).reduce((acc, p) => acc + obterComissaoPedido(p), 0);
 
@@ -718,7 +725,7 @@
               <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-gaifu-light text-gaifu-blue">${formatarPercentual(pctLoja)}</span>
             </td>
             <td class="p-3 text-center font-semibold">${daLoja.length}</td>
-            <td class="p-3 text-right">${formatarMoeda(vendas)}</td>
+            <td class="p-3 text-right">${formatarMoeda(baseItens)}</td>
             <td class="p-3 text-right font-bold ${pendente > 0 ? 'text-red-600' : 'text-slate-400'}">${formatarMoeda(pendente)}</td>
             <td class="p-3 text-right font-semibold text-emerald-700">${formatarMoeda(quitado)}</td>
             <td class="p-3 text-right">
@@ -774,7 +781,7 @@
           <td class="p-3 text-xs font-semibold text-gaifu-blue">${nomeLojaPorId(p.loja_id)}</td>
           <td class="p-3 font-bold">#${p.id}</td>
           <td class="p-3">${p.cliente_nome}</td>
-          <td class="p-3 text-right">${formatarMoeda(p.total)}</td>
+          <td class="p-3 text-right">${formatarMoeda(obterBaseComissaoPedido(p))}</td>
           <td class="p-3 text-right font-bold text-gaifu-blue">${formatarMoeda(obterComissaoPedido(p))}</td>
           <td class="p-3 text-center text-xs">
             <span class="px-2 py-0.5 rounded-full font-bold ${p.comissao_paga ? 'bg-gaifu-yellow text-gaifu-blue' : 'bg-red-100 text-red-800'}">
@@ -853,12 +860,12 @@
 
       const periodo = obterLabelPeriodo();
       const pctLoja = obterPercentualLoja(loja);
-      const base = pendentes.reduce((acc, p) => acc + Number(p.total || 0), 0);
+      const baseItens = pendentes.reduce((acc, p) => acc + obterBaseComissaoPedido(p), 0);
       const totalComissao = pendentes.reduce((acc, p) => acc + obterComissaoPedido(p), 0);
 
-      const msg = `Olá, *${loja.nome}*! Segue a cobrança do repasse mensal (${formatarPercentual(pctLoja)}) do sistema *gaifu* (Ref.: ${periodo}):\n\n` +
+      const msg = `Olá, *${loja.nome}*! Segue a cobrança do repasse mensal (${formatarPercentual(pctLoja)} sobre os itens, sem frete) do sistema *gaifu* (Ref.: ${periodo}):\n\n` +
         `- Pedidos entregues e pagos: ${pendentes.length}\n` +
-        `- Base de vendas: ${formatarMoeda(base)}\n` +
+        `- Base de itens (sem frete): ${formatarMoeda(baseItens)}\n` +
         `- *Valor a pagar (${formatarPercentual(pctLoja)}): ${formatarMoeda(totalComissao)}*\n\n` +
         `*Dados para pagamento via PIX:*\n` +
         `Chave CPF: ${PLATAFORMA_CONFIG.chavePix}\n` +
@@ -895,7 +902,7 @@
       const valorPendente = pendentesTotais.reduce((acc, p) => acc + obterComissaoPedido(p), 0);
 
       const msg = `AVISO IMPORTANTE - *${loja.nome}*\n\n` +
-        `Informamos que sua loja será *suspensa do gaifu em 7 dias* (data limite: *${dataBr}*) devido à falta de repasse da taxa de ${formatarPercentual(pctLoja)} sobre as vendas.\n` +
+        `Informamos que sua loja será *suspensa do gaifu em 7 dias* (data limite: *${dataBr}*) devido à falta de repasse da taxa de ${formatarPercentual(pctLoja)} sobre os itens (sem frete).\n` +
         (valorPendente > 0 ? `\nValor pendente acumulado: *${formatarMoeda(valorPendente)}*\n` : '\n') +
         `\n*Dados para regularização via PIX:*\n` +
         `Chave CPF: ${PLATAFORMA_CONFIG.chavePix}\n` +
@@ -949,7 +956,7 @@
 
     function montarModalGuia(nomeEstabelecimento, listaPendentes, mostrarNomeLoja, pctUnico) {
       const periodo = obterLabelPeriodo();
-      const base = listaPendentes.reduce((acc, p) => acc + Number(p.total || 0), 0);
+      const baseItens = listaPendentes.reduce((acc, p) => acc + obterBaseComissaoPedido(p), 0);
       const totalRepasse = listaPendentes.reduce((acc, p) => acc + obterComissaoPedido(p), 0);
 
       document.getElementById('guiaTitulo').textContent = pctUnico !== null
@@ -959,7 +966,7 @@
       document.getElementById('guiaPeriodo').textContent = periodo;
       document.getElementById('guiaEmissao').textContent = new Date().toLocaleDateString('pt-BR');
       document.getElementById('guiaQtd').textContent = listaPendentes.length;
-      document.getElementById('guiaBase').textContent = formatarMoeda(base);
+      document.getElementById('guiaBase').textContent = formatarMoeda(baseItens);
       document.getElementById('guiaTotal').textContent = formatarMoeda(totalRepasse);
       document.getElementById('guiaPix').textContent = PLATAFORMA_CONFIG.chavePix;
       document.getElementById('guiaFavorecido').textContent = PLATAFORMA_CONFIG.beneficiario;
@@ -969,7 +976,7 @@
           <td class="border p-1.5">${new Date(p.created_at).toLocaleDateString('pt-BR')}</td>
           <td class="border p-1.5">${mostrarNomeLoja ? nomeLojaPorId(p.loja_id) + ' - ' : ''}#${p.id}</td>
           <td class="border p-1.5">${p.cliente_nome}</td>
-          <td class="border p-1.5 text-right">${formatarMoeda(p.total)}</td>
+          <td class="border p-1.5 text-right">${formatarMoeda(obterBaseComissaoPedido(p))}</td>
           <td class="border p-1.5 text-right font-bold">${formatarMoeda(obterComissaoPedido(p))}</td>
         </tr>
       `).join('');
@@ -977,7 +984,7 @@
       const labelTaxa = pctUnico !== null ? `Repasse (${formatarPercentual(pctUnico)})` : 'Repasse total';
       textoCobrancaAtual = `Olá! Segue o fechamento dos pedidos do *gaifu* (*${nomeEstabelecimento}* - Ref.: ${periodo}):\n\n` +
         `- Pedidos entregues e pagos: ${listaPendentes.length}\n` +
-        `- Base de vendas: ${formatarMoeda(base)}\n` +
+        `- Base de itens (sem frete): ${formatarMoeda(baseItens)}\n` +
         `- *${labelTaxa}: ${formatarMoeda(totalRepasse)}*\n\n` +
         `*Dados para PIX:*\n` +
         `Chave CPF: ${PLATAFORMA_CONFIG.chavePix}\n` +

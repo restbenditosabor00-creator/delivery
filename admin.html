@@ -59,7 +59,7 @@
         <img src="/logo.png" alt="gaifu" class="w-16 h-16 rounded-2xl mx-auto mb-3 shadow-sm">
         <p class="text-[11px] font-bold uppercase tracking-widest text-gaifu-blue">Administração Geral</p>
         <h1 class="text-2xl font-bold text-gaifu-blue mt-1">Painel Master</h1>
-        <p class="text-xs text-slate-500 mt-1">Controle de repasses (10%), lojas e notificações</p>
+        <p class="text-xs text-slate-500 mt-1">Controle de repasses por loja, lojas e notificações</p>
       </div>
 
       <div class="space-y-4">
@@ -101,7 +101,7 @@
       <nav class="bg-gaifu-dark border-t border-white/15 overflow-x-auto">
         <div class="max-w-6xl mx-auto px-2 flex gap-1 text-xs sm:text-sm font-medium whitespace-nowrap">
           <button onclick="mudarAbaMaster('financeiro')" id="tab-financeiro" class="tab-btn px-4 py-2.5 border-b-2 border-gaifu-yellow text-white font-bold">
-            Comissões (10%)
+            Comissões por Loja
           </button>
           <button onclick="mudarAbaMaster('lojas')" id="tab-lojas" class="tab-btn px-4 py-2.5 border-b-2 border-transparent text-blue-100 hover:text-white">
             Gerenciar Lojas
@@ -154,11 +154,11 @@
 
         <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div class="bg-white p-4 rounded-xl border border-slate-200">
-            <p class="text-xs text-slate-500">Total a Receber (10% Pendente)</p>
+            <p class="text-xs text-slate-500">Total a Receber (Pendente)</p>
             <p id="kpiPendente" class="text-2xl font-bold text-red-600 mt-1">R$ 0,00</p>
           </div>
           <div class="bg-white p-4 rounded-xl border border-slate-200">
-            <p class="text-xs text-slate-500">Total Já Recebido (10% Quitado)</p>
+            <p class="text-xs text-slate-500">Total Já Recebido (Quitado)</p>
             <p id="kpiQuitado" class="text-2xl font-bold text-emerald-700 mt-1">R$ 0,00</p>
           </div>
           <div class="bg-white p-4 rounded-xl border border-slate-200">
@@ -174,17 +174,18 @@
         <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
           <div class="px-4 py-3 border-b bg-gaifu-light flex justify-between items-center">
             <h2 class="font-bold text-sm text-gaifu-blue">Consolidado por Loja</h2>
-            <span class="text-xs text-slate-500">Apenas pedidos entregues e marcados como pagos</span>
+            <span class="text-xs text-slate-500">Percentual calculado conforme cadastro individual de cada loja</span>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
               <thead class="bg-slate-50 border-b text-xs uppercase text-slate-500">
                 <tr>
                   <th class="p-3">Loja</th>
+                  <th class="p-3 text-center">Comissão (%)</th>
                   <th class="p-3 text-center">Pedidos Pagos</th>
                   <th class="p-3 text-right">Total Vendido</th>
-                  <th class="p-3 text-right">10% Pendente</th>
-                  <th class="p-3 text-right">10% Quitado</th>
+                  <th class="p-3 text-right">Pendente</th>
+                  <th class="p-3 text-right">Quitado</th>
                   <th class="p-3 text-right">Ações</th>
                 </tr>
               </thead>
@@ -207,7 +208,7 @@
                   <th class="p-3">Pedido</th>
                   <th class="p-3">Cliente</th>
                   <th class="p-3 text-right">Valor Pago</th>
-                  <th class="p-3 text-right">Comissão (10%)</th>
+                  <th class="p-3 text-right">Comissão</th>
                   <th class="p-3 text-center">Situação</th>
                   <th class="p-3 text-right">Ação</th>
                 </tr>
@@ -234,6 +235,7 @@
               <tr>
                 <th class="p-3">Logo e Loja</th>
                 <th class="p-3">WhatsApp</th>
+                <th class="p-3">Comissão</th>
                 <th class="p-3">Horário</th>
                 <th class="p-3">Senha do Gestor</th>
                 <th class="p-3">Status</th>
@@ -355,9 +357,15 @@
         <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Horário de Funcionamento</label>
         <input id="editLojaHorario" type="text" placeholder="Ex: Seg a Dom: 18h às 23h" class="w-full border rounded-lg p-2.5 text-sm">
       </div>
-      <div>
-        <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Taxa de Entrega (R$)</label>
-        <input id="editLojaTaxa" type="number" step="0.01" min="0" placeholder="Ex: 7.00" class="w-full border rounded-lg p-2.5 text-sm">
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Taxa de Entrega (R$)</label>
+          <input id="editLojaTaxa" type="number" step="0.01" min="0" placeholder="Ex: 7.00" class="w-full border rounded-lg p-2.5 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Comissão da Loja (%)</label>
+          <input id="editLojaComissao" type="number" step="0.01" min="0" max="100" placeholder="Ex: 10.00" class="w-full border rounded-lg p-2.5 text-sm">
+        </div>
       </div>
       <div>
         <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Senha de Acesso do Gestor</label>
@@ -382,7 +390,7 @@
     <div id="areaImpressaoGuia" class="bg-white w-full max-w-2xl rounded-xl p-6 max-h-[92vh] overflow-y-auto shadow-2xl">
       <div class="flex justify-between items-start border-b-2 border-gaifu-blue pb-3 mb-4">
         <div>
-          <h2 id="guiaTitulo" class="text-xl font-bold text-gaifu-blue">GUIA DE REPASSE - 10%</h2>
+          <h2 id="guiaTitulo" class="text-xl font-bold text-gaifu-blue">GUIA DE REPASSE</h2>
           <p class="text-xs text-slate-500">Taxa de intermediação de pedidos - gaifu</p>
         </div>
         <div class="text-right text-xs">
@@ -402,7 +410,7 @@
           <p id="guiaBase" class="font-bold text-lg text-slate-700">R$ 0,00</p>
         </div>
         <div>
-          <p class="text-xs text-slate-500">Total a Pagar (10%)</p>
+          <p class="text-xs text-slate-500">Total a Pagar</p>
           <p id="guiaTotal" class="font-bold text-xl text-gaifu-blue">R$ 0,00</p>
         </div>
       </div>
@@ -425,7 +433,7 @@
               <th class="border p-1.5 text-left">Origem / Pedido</th>
               <th class="border p-1.5 text-left">Cliente</th>
               <th class="border p-1.5 text-right">Valor Venda</th>
-              <th class="border p-1.5 text-right">Repasse (10%)</th>
+              <th class="border p-1.5 text-right">Repasse</th>
             </tr>
           </thead>
           <tbody id="guiaTabela"></tbody>
@@ -509,6 +517,28 @@
       renderizarTudo();
       renderizarTabelaLojasMaster();
       carregarPainelPush();
+    }
+
+    // Retorna o percentual de comissao da loja (ex: 10.00)
+    function obterPercentualLoja(loja) {
+      const raw = loja?.percentual_comissao;
+      const pct = (raw === null || raw === undefined || raw === '')
+        ? Number(PLATAFORMA_CONFIG.percentualComissao) * 100
+        : Number(raw);
+      return isNaN(pct) || pct < 0 ? 0 : pct;
+    }
+
+    function formatarPercentual(pct) {
+      return `${Number(pct || 0).toFixed(2).replace('.', ',')}%`;
+    }
+
+    // Calcula o valor da comissao do pedido usando o valor gravado ou o percentual atual da loja
+    function obterComissaoPedido(pedido) {
+      if (pedido.valor_comissao !== null && pedido.valor_comissao !== undefined) {
+        return Number(pedido.valor_comissao);
+      }
+      const loja = lojaPorId(pedido.loja_id);
+      return Number((Number(pedido.total || 0) * (obterPercentualLoja(loja) / 100)).toFixed(2));
     }
 
     // ==================================================
@@ -633,8 +663,8 @@
       const pedidos = obterPedidosNoPeriodo();
 
       const totalVendas = pedidos.reduce((acc, p) => acc + Number(p.total || 0), 0);
-      const totalPendente = pedidos.filter(p => !p.comissao_paga).reduce((acc, p) => acc + Number(p.valor_comissao || 0), 0);
-      const totalQuitado = pedidos.filter(p => p.comissao_paga).reduce((acc, p) => acc + Number(p.valor_comissao || 0), 0);
+      const totalPendente = pedidos.filter(p => !p.comissao_paga).reduce((acc, p) => acc + obterComissaoPedido(p), 0);
+      const totalQuitado = pedidos.filter(p => p.comissao_paga).reduce((acc, p) => acc + obterComissaoPedido(p), 0);
 
       document.getElementById('kpiPendente').textContent = formatarMoeda(totalPendente);
       document.getElementById('kpiQuitado').textContent = formatarMoeda(totalQuitado);
@@ -648,15 +678,16 @@
     function renderizarResumoPorLoja(pedidos) {
       const tbody = document.getElementById('tabelaResumoLojas');
       if (!todasLojas.length) {
-        tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-500">Nenhuma loja cadastrada.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="p-4 text-center text-slate-500">Nenhuma loja cadastrada.</td></tr>';
         return;
       }
 
       tbody.innerHTML = todasLojas.map(loja => {
         const daLoja = pedidos.filter(p => p.loja_id === loja.id);
+        const pctLoja = obterPercentualLoja(loja);
         const vendas = daLoja.reduce((acc, p) => acc + Number(p.total || 0), 0);
-        const pendente = daLoja.filter(p => !p.comissao_paga).reduce((acc, p) => acc + Number(p.valor_comissao || 0), 0);
-        const quitado = daLoja.filter(p => p.comissao_paga).reduce((acc, p) => acc + Number(p.valor_comissao || 0), 0);
+        const pendente = daLoja.filter(p => !p.comissao_paga).reduce((acc, p) => acc + obterComissaoPedido(p), 0);
+        const quitado = daLoja.filter(p => p.comissao_paga).reduce((acc, p) => acc + obterComissaoPedido(p), 0);
 
         return `
           <tr class="hover:bg-slate-50">
@@ -669,6 +700,9 @@
                   <div>${badgeSuspensao(loja)}</div>
                 </div>
               </div>
+            </td>
+            <td class="p-3 text-center">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-gaifu-light text-gaifu-blue">${formatarPercentual(pctLoja)}</span>
             </td>
             <td class="p-3 text-center font-semibold">${daLoja.length}</td>
             <td class="p-3 text-right">${formatarMoeda(vendas)}</td>
@@ -728,7 +762,7 @@
           <td class="p-3 font-bold">#${p.id}</td>
           <td class="p-3">${p.cliente_nome}</td>
           <td class="p-3 text-right">${formatarMoeda(p.total)}</td>
-          <td class="p-3 text-right font-bold text-gaifu-blue">${formatarMoeda(p.valor_comissao)}</td>
+          <td class="p-3 text-right font-bold text-gaifu-blue">${formatarMoeda(obterComissaoPedido(p))}</td>
           <td class="p-3 text-center text-xs">
             <span class="px-2 py-0.5 rounded-full font-bold ${p.comissao_paga ? 'bg-gaifu-yellow text-gaifu-blue' : 'bg-red-100 text-red-800'}">
               ${p.comissao_paga ? 'Quitado' : 'Pendente'}
@@ -778,7 +812,7 @@
     async function quitarLojaPeriodo(lojaId) {
       const pendentes = obterPedidosNoPeriodo().filter(p => p.loja_id === lojaId && !p.comissao_paga);
       if (!pendentes.length) return;
-      const total = pendentes.reduce((acc, p) => acc + Number(p.valor_comissao || 0), 0);
+      const total = pendentes.reduce((acc, p) => acc + obterComissaoPedido(p), 0);
 
       if (!confirm(`Confirmar o recebimento de ${formatarMoeda(total)} (${pendentes.length} pedido(s)) da loja "${nomeLojaPorId(lojaId)}"?`)) return;
 
@@ -805,13 +839,14 @@
       }
 
       const periodo = obterLabelPeriodo();
+      const pctLoja = obterPercentualLoja(loja);
       const base = pendentes.reduce((acc, p) => acc + Number(p.total || 0), 0);
-      const total10 = pendentes.reduce((acc, p) => acc + Number(p.valor_comissao || 0), 0);
+      const totalComissao = pendentes.reduce((acc, p) => acc + obterComissaoPedido(p), 0);
 
-      const msg = `Olá, *${loja.nome}*! Segue a cobrança do repasse mensal (10%) do sistema *gaifu* (Ref.: ${periodo}):\n\n` +
+      const msg = `Olá, *${loja.nome}*! Segue a cobrança do repasse mensal (${formatarPercentual(pctLoja)}) do sistema *gaifu* (Ref.: ${periodo}):\n\n` +
         `- Pedidos entregues e pagos: ${pendentes.length}\n` +
         `- Base de vendas: ${formatarMoeda(base)}\n` +
-        `- *Valor a pagar (10%): ${formatarMoeda(total10)}*\n\n` +
+        `- *Valor a pagar (${formatarPercentual(pctLoja)}): ${formatarMoeda(totalComissao)}*\n\n` +
         `*Dados para pagamento via PIX:*\n` +
         `Chave CPF: ${PLATAFORMA_CONFIG.chavePix}\n` +
         `Favorecido: ${PLATAFORMA_CONFIG.beneficiario}\n\n` +
@@ -842,11 +877,12 @@
 
       if (error) return alert('Erro ao registrar suspensão: ' + error.message);
 
+      const pctLoja = obterPercentualLoja(loja);
       const pendentesTotais = todosPedidosPagos.filter(p => p.loja_id === lojaId && !p.comissao_paga);
-      const valorPendente = pendentesTotais.reduce((acc, p) => acc + Number(p.valor_comissao || 0), 0);
+      const valorPendente = pendentesTotais.reduce((acc, p) => acc + obterComissaoPedido(p), 0);
 
       const msg = `AVISO IMPORTANTE - *${loja.nome}*\n\n` +
-        `Informamos que sua loja será *suspensa do gaifu em 7 dias* (data limite: *${dataBr}*) devido à falta de repasse da taxa de 10% sobre as vendas.\n` +
+        `Informamos que sua loja será *suspensa do gaifu em 7 dias* (data limite: *${dataBr}*) devido à falta de repasse da taxa de ${formatarPercentual(pctLoja)} sobre as vendas.\n` +
         (valorPendente > 0 ? `\nValor pendente acumulado: *${formatarMoeda(valorPendente)}*\n` : '\n') +
         `\n*Dados para regularização via PIX:*\n` +
         `Chave CPF: ${PLATAFORMA_CONFIG.chavePix}\n` +
@@ -886,28 +922,32 @@
     }
 
     function abrirGuiaLoja(lojaId) {
+      const loja = lojaPorId(lojaId);
       const pendentes = obterPedidosNoPeriodo().filter(p => p.loja_id === lojaId && !p.comissao_paga);
       if (!pendentes.length) return alert('Esta loja não possui pendências neste período.');
-      montarModalGuia(nomeLojaPorId(lojaId), pendentes, false);
+      montarModalGuia(nomeLojaPorId(lojaId), pendentes, false, obterPercentualLoja(loja));
     }
 
     function abrirGuiaConsolidada() {
       const pendentes = obterPedidosNoPeriodo().filter(p => !p.comissao_paga);
       if (!pendentes.length) return alert('Não há comissões pendentes neste período.');
-      montarModalGuia('Todas as Lojas (Consolidado)', pendentes, true);
+      montarModalGuia('Todas as Lojas (Consolidado)', pendentes, true, null);
     }
 
-    function montarModalGuia(nomeEstabelecimento, listaPendentes, mostrarNomeLoja) {
+    function montarModalGuia(nomeEstabelecimento, listaPendentes, mostrarNomeLoja, pctUnico) {
       const periodo = obterLabelPeriodo();
       const base = listaPendentes.reduce((acc, p) => acc + Number(p.total || 0), 0);
-      const total10 = listaPendentes.reduce((acc, p) => acc + Number(p.valor_comissao || 0), 0);
+      const totalRepasse = listaPendentes.reduce((acc, p) => acc + obterComissaoPedido(p), 0);
 
+      document.getElementById('guiaTitulo').textContent = pctUnico !== null
+        ? `GUIA DE REPASSE - ${formatarPercentual(pctUnico)}`
+        : 'GUIA DE REPASSE CONSOLIDADA';
       document.getElementById('guiaLoja').textContent = nomeEstabelecimento;
       document.getElementById('guiaPeriodo').textContent = periodo;
       document.getElementById('guiaEmissao').textContent = new Date().toLocaleDateString('pt-BR');
       document.getElementById('guiaQtd').textContent = listaPendentes.length;
       document.getElementById('guiaBase').textContent = formatarMoeda(base);
-      document.getElementById('guiaTotal').textContent = formatarMoeda(total10);
+      document.getElementById('guiaTotal').textContent = formatarMoeda(totalRepasse);
       document.getElementById('guiaPix').textContent = PLATAFORMA_CONFIG.chavePix;
       document.getElementById('guiaFavorecido').textContent = PLATAFORMA_CONFIG.beneficiario;
 
@@ -917,14 +957,15 @@
           <td class="border p-1.5">${mostrarNomeLoja ? nomeLojaPorId(p.loja_id) + ' - ' : ''}#${p.id}</td>
           <td class="border p-1.5">${p.cliente_nome}</td>
           <td class="border p-1.5 text-right">${formatarMoeda(p.total)}</td>
-          <td class="border p-1.5 text-right font-bold">${formatarMoeda(p.valor_comissao)}</td>
+          <td class="border p-1.5 text-right font-bold">${formatarMoeda(obterComissaoPedido(p))}</td>
         </tr>
       `).join('');
 
+      const labelTaxa = pctUnico !== null ? `Repasse (${formatarPercentual(pctUnico)})` : 'Repasse total';
       textoCobrancaAtual = `Olá! Segue o fechamento dos pedidos do *gaifu* (*${nomeEstabelecimento}* - Ref.: ${periodo}):\n\n` +
         `- Pedidos entregues e pagos: ${listaPendentes.length}\n` +
         `- Base de vendas: ${formatarMoeda(base)}\n` +
-        `- *Repasse (10%): ${formatarMoeda(total10)}*\n\n` +
+        `- *${labelTaxa}: ${formatarMoeda(totalRepasse)}*\n\n` +
         `*Dados para PIX:*\n` +
         `Chave CPF: ${PLATAFORMA_CONFIG.chavePix}\n` +
         `Favorecido: ${PLATAFORMA_CONFIG.beneficiario}`;
@@ -940,7 +981,7 @@
     function renderizarTabelaLojasMaster() {
       const tbody = document.getElementById('tabelaLojasMaster');
       if (!todasLojas.length) {
-        tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-500">Nenhuma loja cadastrada.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="p-4 text-center text-slate-500">Nenhuma loja cadastrada.</td></tr>';
         return;
       }
 
@@ -956,6 +997,7 @@
             </div>
           </td>
           <td class="p-3 text-xs font-mono">${l.whatsapp || '<span class="text-slate-400">Não cadastrado</span>'}</td>
+          <td class="p-3 text-xs font-bold text-gaifu-blue">${formatarPercentual(obterPercentualLoja(l))}</td>
           <td class="p-3 text-xs text-slate-600">${l.horario_funcionamento || '-'}</td>
           <td class="p-3 font-mono text-xs">${l.senha_acesso || '-'}</td>
           <td class="p-3 text-xs">
@@ -989,7 +1031,6 @@
       `).join('');
     }
 
-    // Atualiza o preview circular da logo no modal antes de salvar
     function previewLogoLoja(input) {
       const arquivo = input.files && input.files[0];
       if (!arquivo) return;
@@ -1000,7 +1041,6 @@
       leitor.readAsDataURL(arquivo);
     }
 
-    // Envia o arquivo de logo para o bucket "cardapio" ou usa a URL informada
     async function resolverLogoLoja(lojaId) {
       const arquivo = document.getElementById('editLojaLogoFile').files[0];
       const urlManual = document.getElementById('editLojaLogoUrl').value.trim();
@@ -1032,6 +1072,7 @@
       document.getElementById('editLojaWhats').value = loja ? (loja.whatsapp || '') : '';
       document.getElementById('editLojaHorario').value = loja ? (loja.horario_funcionamento || '') : 'Seg a Dom: 18h às 23h';
       document.getElementById('editLojaTaxa').value = loja ? Number(loja.taxa_entrega ?? PLATAFORMA_CONFIG.taxaEntregaPadrao).toFixed(2) : '7.00';
+      document.getElementById('editLojaComissao').value = loja ? obterPercentualLoja(loja).toFixed(2) : '10.00';
       document.getElementById('editLojaSenha').value = loja ? (loja.senha_acesso || '') : '';
       document.getElementById('editLojaAberta').value = loja ? String(loja.aberta) : 'true';
       document.getElementById('modalLojaMaster').classList.remove('hidden');
@@ -1044,6 +1085,10 @@
       const horario_funcionamento = document.getElementById('editLojaHorario').value.trim();
       const taxaDigitada = Number(document.getElementById('editLojaTaxa').value);
       const taxa_entrega = isNaN(taxaDigitada) || taxaDigitada < 0 ? 0 : taxaDigitada;
+      const comissaoDigitada = Number(document.getElementById('editLojaComissao').value);
+      const percentual_comissao = isNaN(comissaoDigitada)
+        ? Number(PLATAFORMA_CONFIG.percentualComissao) * 100
+        : Math.min(100, Math.max(0, comissaoDigitada));
       const senha_acesso = document.getElementById('editLojaSenha').value.trim();
       const aberta = document.getElementById('editLojaAberta').value === 'true';
 
@@ -1062,7 +1107,7 @@
         return alert(err.message);
       }
 
-      const payload = { nome, whatsapp, horario_funcionamento, taxa_entrega, senha_acesso, aberta, logo_url };
+      const payload = { nome, whatsapp, horario_funcionamento, taxa_entrega, percentual_comissao, senha_acesso, aberta, logo_url };
       const res = id
         ? await supabaseClient.from('lojas').update(payload).eq('id', id)
         : await supabaseClient.from('lojas').insert([payload]);

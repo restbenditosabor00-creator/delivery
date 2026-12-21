@@ -247,7 +247,7 @@
         </div>
       </section>
 
-      <!-- ABA 3: NOTIFICACOES EM MASSA (BROADCAST PUSH) -->
+      <!-- ABA 3: NOTIFICACOES EM MASSA (BROADCAST PUSH + AVISO FIXO NO TOPO) -->
       <section id="sec-notificacoes" class="sec-master hidden space-y-4">
 
         <div class="grid sm:grid-cols-3 gap-3">
@@ -268,7 +268,7 @@
         <div class="bg-white p-5 rounded-xl border border-slate-200 max-w-2xl space-y-4">
           <div>
             <h2 class="font-bold text-lg text-gaifu-blue">Enviar Notificação para Todos</h2>
-            <p class="text-xs text-slate-500 mt-0.5">Dispare campanhas (como Indique e ganhe, cupons ou avisos gerais) diretamente na tela dos celulares cadastrados.</p>
+            <p class="text-xs text-slate-500 mt-0.5">Dispare campanhas (como Indique e ganhe, cupons ou avisos gerais) diretamente no topo da tela e nos celulares cadastrados.</p>
           </div>
 
           <div>
@@ -290,6 +290,18 @@
             <textarea id="pushMensagem" rows="3" placeholder="Ex: Indique um amigo ou estabelecimento para o gaifu e ganhe vantagens exclusivas!" class="w-full border rounded-lg p-2.5 text-sm"></textarea>
           </div>
 
+          <div>
+            <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Duração no Topo da Tela</label>
+            <select id="pushDuracaoHoras" class="w-full border rounded-lg p-2.5 text-sm bg-white">
+              <option value="1">1 hora</option>
+              <option value="3">3 horas</option>
+              <option value="6">6 horas</option>
+              <option value="12">12 horas</option>
+              <option value="24" selected>24 horas</option>
+              <option value="72">3 dias</option>
+            </select>
+          </div>
+
           <button onclick="enviarBroadcastPush()" id="btnEnviarBroadcast" class="bg-gaifu-blue hover:bg-gaifu-dark text-white font-bold px-6 py-2.5 rounded-lg text-sm">
             Enviar Notificação Agora
           </button>
@@ -307,6 +319,7 @@
                   <th class="p-3">Público</th>
                   <th class="p-3">Título</th>
                   <th class="p-3">Mensagem</th>
+                  <th class="p-3">Expira em</th>
                   <th class="p-3 text-center">Entregues</th>
                 </tr>
               </thead>
@@ -519,7 +532,6 @@
       carregarPainelPush();
     }
 
-    // Retorna o percentual de comissao da loja (ex: 10.00)
     function obterPercentualLoja(loja) {
       const raw = loja?.percentual_comissao;
       const pct = (raw === null || raw === undefined || raw === '')
@@ -532,7 +544,6 @@
       return `${Number(pct || 0).toFixed(2).replace('.', ',')}%`;
     }
 
-    // Calcula o valor da comissao do pedido usando o valor gravado ou o percentual atual da loja
     function obterComissaoPedido(pedido) {
       if (pedido.valor_comissao !== null && pedido.valor_comissao !== undefined) {
         return Number(pedido.valor_comissao);
@@ -541,9 +552,6 @@
       return Number((Number(pedido.total || 0) * (obterPercentualLoja(loja) / 100)).toFixed(2));
     }
 
-    // ==================================================
-    // PAINEL DE NOTIFICACOES PUSH (BROADCAST)
-    // ==================================================
     async function carregarPainelPush() {
       const [resSubs, resHist] = await Promise.all([
         supabaseClient.from('push_subscriptions').select('tipo'),
@@ -558,7 +566,7 @@
       const hist = resHist.data || [];
       const tbody = document.getElementById('tabelaHistoricoPush');
       if (!hist.length) {
-        tbody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-slate-500">Nenhuma notificação enviada ainda.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-500">Nenhuma notificação enviada ainda.</td></tr>';
         return;
       }
 
@@ -569,6 +577,7 @@
           <td class="p-3 text-xs font-semibold text-gaifu-blue">${nomesAlvo[h.alvo] || h.alvo}</td>
           <td class="p-3 font-bold">${h.titulo}</td>
           <td class="p-3 text-xs text-slate-600">${h.mensagem}</td>
+          <td class="p-3 text-xs text-slate-500">${h.expira_em ? new Date(h.expira_em).toLocaleString('pt-BR') : '-'}</td>
           <td class="p-3 text-center font-bold text-gaifu-blue">${h.enviados}</td>
         </tr>
       `).join('');
@@ -578,9 +587,10 @@
       const alvo = document.getElementById('pushAlvo').value;
       const titulo = document.getElementById('pushTitulo').value.trim();
       const mensagem = document.getElementById('pushMensagem').value.trim();
+      const horasDuracao = Number(document.getElementById('pushDuracaoHoras').value || 24);
 
       if (!titulo || !mensagem) return alert('Preencha o título e a mensagem da notificação.');
-      if (!confirm(`Confirmar o envio da notificação "${titulo}" para o público selecionado?`)) return;
+      if (!confirm(`Confirmar o envio da notificação "${titulo}" por ${horasDuracao}h no topo da tela?`)) return;
 
       const btn = document.getElementById('btnEnviarBroadcast');
       btn.disabled = true; btn.textContent = 'Enviando...';
@@ -592,22 +602,25 @@
         url: alvo === 'gestores' ? '/gestor.html' : '/'
       });
 
-      btn.disabled = false; btn.textContent = 'Enviar Notificação Agora';
-
-      if (!resultado || !resultado.ok) {
-        return alert('Erro ao enviar notificações: ' + (resultado?.erro || 'Verifique se a Edge Function send-push e as chaves VAPID foram configuradas no Supabase.'));
-      }
+      const expiraEm = new Date(Date.now() + horasDuracao * 60 * 60 * 1000).toISOString();
 
       await supabaseClient.from('notificacoes_enviadas').insert([{
         alvo: alvo,
         titulo: titulo,
         mensagem: mensagem,
-        enviados: resultado.enviados || 0
+        enviados: resultado?.enviados || 0,
+        expira_em: expiraEm
       }]);
+
+      btn.disabled = false; btn.textContent = 'Enviar Notificação Agora';
 
       document.getElementById('pushTitulo').value = '';
       document.getElementById('pushMensagem').value = '';
-      alert(`Notificação enviada com sucesso para ${resultado.enviados || 0} aparelho(s)!`);
+      if (resultado && resultado.ok) {
+        alert(`Aviso publicado no topo da tela por ${horasDuracao}h e enviado via push para ${resultado.enviados || 0} aparelho(s)!`);
+      } else {
+        alert(`Aviso publicado no topo da tela por ${horasDuracao}h! (Push não retornou ok: ${resultado?.erro || 'verifique a Edge Function'}).`);
+      }
       carregarPainelPush();
     }
 

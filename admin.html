@@ -30,7 +30,7 @@
     };
   </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js"></script>
+  <script src="config.js?v=3"></script>
   <style>
     /* Impressao A4 exclusiva para a Guia de Cobranca */
     @media print {
@@ -232,7 +232,7 @@
           <table class="w-full text-left text-sm">
             <thead class="bg-gaifu-light border-b text-xs uppercase text-gaifu-blue">
               <tr>
-                <th class="p-3">Nome da Loja</th>
+                <th class="p-3">Logo e Loja</th>
                 <th class="p-3">WhatsApp</th>
                 <th class="p-3">Horário</th>
                 <th class="p-3">Senha do Gestor</th>
@@ -248,7 +248,6 @@
       <!-- ABA 3: NOTIFICACOES EM MASSA (BROADCAST PUSH) -->
       <section id="sec-notificacoes" class="sec-master hidden space-y-4">
 
-        <!-- Contadores de aparelhos inscritos -->
         <div class="grid sm:grid-cols-3 gap-3">
           <div class="bg-white p-4 rounded-xl border border-slate-200">
             <p class="text-xs text-slate-500">Total de Aparelhos Inscritos</p>
@@ -264,7 +263,6 @@
           </div>
         </div>
 
-        <!-- Formulario de envio -->
         <div class="bg-white p-5 rounded-xl border border-slate-200 max-w-2xl space-y-4">
           <div>
             <h2 class="font-bold text-lg text-gaifu-blue">Enviar Notificação para Todos</h2>
@@ -295,7 +293,6 @@
           </button>
         </div>
 
-        <!-- Historico de campanhas enviadas -->
         <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
           <div class="px-4 py-3 border-b bg-gaifu-light">
             <h3 class="font-bold text-sm text-gaifu-blue">Histórico de Notificações Enviadas</h3>
@@ -329,12 +326,23 @@
 
   <!-- MODAL: CADASTRAR / EDITAR LOJA -->
   <div id="modalLojaMaster" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-3">
-    <div class="bg-white w-full max-w-md rounded-xl p-5 space-y-3">
+    <div class="bg-white w-full max-w-md rounded-2xl p-5 space-y-3 max-h-[92vh] overflow-y-auto">
       <div class="flex justify-between items-center">
         <h3 id="tituloModalLoja" class="font-bold text-lg text-gaifu-blue">Cadastrar Nova Loja</h3>
         <button onclick="fecharModal('modalLojaMaster')" class="text-slate-400 text-xl font-bold">&times;</button>
       </div>
       <input type="hidden" id="editLojaId">
+
+      <!-- Logo do Restaurante -->
+      <div>
+        <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Logo do Restaurante</label>
+        <div class="flex items-center gap-3 mb-2">
+          <img id="editLojaLogoPreview" src="/logo.png" alt="Preview Logo" class="w-16 h-16 rounded-full object-cover border border-slate-300 bg-slate-100 shrink-0">
+          <input id="editLojaLogoFile" type="file" accept="image/*" onchange="previewLogoLoja(this)" class="w-full text-xs border rounded-lg p-2">
+        </div>
+        <input id="editLojaLogoUrl" type="text" placeholder="Ou cole a URL da logo (opcional)" class="w-full border rounded-lg p-2 text-xs">
+      </div>
+
       <div>
         <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Nome do Estabelecimento</label>
         <input id="editLojaNome" type="text" class="w-full border rounded-lg p-2.5 text-sm">
@@ -364,7 +372,7 @@
       </div>
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="fecharModal('modalLojaMaster')" class="px-4 py-2 text-sm border rounded-lg">Cancelar</button>
-        <button onclick="salvarLojaMaster()" class="px-5 py-2 text-sm bg-gaifu-blue text-white font-bold rounded-lg">Salvar Loja</button>
+        <button onclick="salvarLojaMaster()" id="btnSalvarLojaMaster" class="px-5 py-2 text-sm bg-gaifu-blue text-white font-bold rounded-lg">Salvar Loja</button>
       </div>
     </div>
   </div>
@@ -653,9 +661,14 @@
         return `
           <tr class="hover:bg-slate-50">
             <td class="p-3">
-              <p class="font-bold text-gaifu-blue">${loja.nome}</p>
-              <span class="text-[11px] ${loja.aberta ? 'text-emerald-700' : 'text-red-600'}">${loja.aberta ? 'Aberta' : 'Fechada'}</span>
-              <div>${badgeSuspensao(loja)}</div>
+              <div class="flex items-center gap-2.5">
+                <img src="${loja.logo_url || '/logo.png'}" alt="${loja.nome}" class="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0 ${loja.aberta ? '' : 'grayscale opacity-80'}">
+                <div>
+                  <p class="font-bold ${loja.aberta ? 'text-gaifu-blue' : 'text-red-600'}">${loja.nome}</p>
+                  <span class="text-[11px] ${loja.aberta ? 'text-emerald-700' : 'text-red-600'}">${loja.aberta ? 'Aberta' : 'Fechada'}</span>
+                  <div>${badgeSuspensao(loja)}</div>
+                </div>
+              </div>
             </td>
             <td class="p-3 text-center font-semibold">${daLoja.length}</td>
             <td class="p-3 text-right">${formatarMoeda(vendas)}</td>
@@ -934,8 +947,13 @@
       tbody.innerHTML = todasLojas.map(l => `
         <tr class="hover:bg-slate-50">
           <td class="p-3">
-            <p class="font-bold text-gaifu-blue">${l.nome}</p>
-            <div>${badgeSuspensao(l)}</div>
+            <div class="flex items-center gap-2.5">
+              <img src="${l.logo_url || '/logo.png'}" alt="${l.nome}" class="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0 ${l.aberta ? '' : 'grayscale opacity-80'}">
+              <div>
+                <p class="font-bold ${l.aberta ? 'text-gaifu-blue' : 'text-red-600'}">${l.nome}</p>
+                <div>${badgeSuspensao(l)}</div>
+              </div>
+            </div>
           </td>
           <td class="p-3 text-xs font-mono">${l.whatsapp || '<span class="text-slate-400">Não cadastrado</span>'}</td>
           <td class="p-3 text-xs text-slate-600">${l.horario_funcionamento || '-'}</td>
@@ -971,9 +989,45 @@
       `).join('');
     }
 
+    // Atualiza o preview circular da logo no modal antes de salvar
+    function previewLogoLoja(input) {
+      const arquivo = input.files && input.files[0];
+      if (!arquivo) return;
+      const leitor = new FileReader();
+      leitor.onload = (e) => {
+        document.getElementById('editLojaLogoPreview').src = e.target.result;
+      };
+      leitor.readAsDataURL(arquivo);
+    }
+
+    // Envia o arquivo de logo para o bucket "cardapio" ou usa a URL informada
+    async function resolverLogoLoja(lojaId) {
+      const arquivo = document.getElementById('editLojaLogoFile').files[0];
+      const urlManual = document.getElementById('editLojaLogoUrl').value.trim();
+
+      if (arquivo) {
+        const ext = (arquivo.name.split('.').pop() || 'png').toLowerCase();
+        const caminho = `logos/${lojaId || 'nova'}-${Date.now()}.${ext}`;
+        const { error: errUp } = await supabaseClient.storage
+          .from('cardapio')
+          .upload(caminho, arquivo, { upsert: true });
+
+        if (errUp) {
+          throw new Error('Erro ao enviar logo (verifique se o bucket "cardapio" existe e é público): ' + errUp.message);
+        }
+        const { data } = supabaseClient.storage.from('cardapio').getPublicUrl(caminho);
+        return data.publicUrl;
+      }
+
+      return urlManual || null;
+    }
+
     function abrirModalLoja(loja = null) {
       document.getElementById('tituloModalLoja').textContent = loja ? 'Editar Loja' : 'Cadastrar Nova Loja';
       document.getElementById('editLojaId').value = loja ? loja.id : '';
+      document.getElementById('editLojaLogoFile').value = '';
+      document.getElementById('editLojaLogoUrl').value = loja ? (loja.logo_url || '') : '';
+      document.getElementById('editLojaLogoPreview').src = (loja && loja.logo_url) || '/logo.png';
       document.getElementById('editLojaNome').value = loja ? loja.nome : '';
       document.getElementById('editLojaWhats').value = loja ? (loja.whatsapp || '') : '';
       document.getElementById('editLojaHorario').value = loja ? (loja.horario_funcionamento || '') : 'Seg a Dom: 18h às 23h';
@@ -995,10 +1049,26 @@
 
       if (!nome || !senha_acesso) return alert('Informe o nome da loja e a senha de acesso.');
 
-      const payload = { nome, whatsapp, horario_funcionamento, taxa_entrega, senha_acesso, aberta };
+      const btn = document.getElementById('btnSalvarLojaMaster');
+      btn.disabled = true;
+      btn.textContent = 'Salvando...';
+
+      let logo_url = null;
+      try {
+        logo_url = await resolverLogoLoja(id);
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = 'Salvar Loja';
+        return alert(err.message);
+      }
+
+      const payload = { nome, whatsapp, horario_funcionamento, taxa_entrega, senha_acesso, aberta, logo_url };
       const res = id
         ? await supabaseClient.from('lojas').update(payload).eq('id', id)
         : await supabaseClient.from('lojas').insert([payload]);
+
+      btn.disabled = false;
+      btn.textContent = 'Salvar Loja';
 
       if (res.error) return alert('Erro ao salvar loja: ' + res.error.message);
 

@@ -411,7 +411,7 @@
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Qtd. máx. de sabores/var.</label>
-              <input id="prodMaxVariacoes" type="number" min="1" max="6" value="1" class="w-full border rounded-lg p-2 text-xs">
+              <input id="prodMaxVariacoes" type="number" min="1" value="1" class="w-full border rounded-lg p-2 text-xs">
             </div>
             <div>
               <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Regra do preço (múltiplos)</label>
@@ -1354,7 +1354,7 @@
       const categoria = document.getElementById('prodCategoria').value.trim() || 'Geral';
       const descricao = document.getElementById('prodDescricao').value.trim();
       const preco_base = Number(document.getElementById('prodPrecoBase').value || 0);
-      const max_variacoes = Math.min(6, Math.max(1, Number(document.getElementById('prodMaxVariacoes').value || 1)));
+      const max_variacoes = Math.max(1, Number(document.getElementById('prodMaxVariacoes').value || 1));
       const regra_preco_multi = document.getElementById('prodRegraPreco').value || 'media';
       const arquivoFoto = document.getElementById('prodFotoFile').files[0];
       let foto_url = document.getElementById('prodFotoUrlAtual').value;

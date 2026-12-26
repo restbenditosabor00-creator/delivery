@@ -142,7 +142,7 @@
     </div>
   </div>
 
-  <!-- MODAL: ESCOLHER VARIACAO DO PRODUTO -->
+  <!-- MODAL: ESCOLHER VARIACAO E OBSERVACAO DO PRODUTO -->
   <div id="modalProduto" class="hidden fixed inset-0 bg-black/50 z-40 flex items-end sm:items-center justify-center p-2">
     <div class="bg-white w-full max-w-md rounded-3xl p-5 max-h-[90vh] overflow-y-auto">
       <div class="flex justify-between items-start mb-3">
@@ -153,8 +153,13 @@
       <p id="mpDescricao" class="text-sm text-slate-600 mb-4"></p>
 
       <div id="mpAreaVariacoes" class="mb-4">
-        <label class="block text-xs font-bold uppercase text-slate-500 mb-2">Escolha a opção (Sabor / Tamanho):</label>
+        <label id="mpLabelVariacoes" class="block text-xs font-bold uppercase text-slate-500 mb-2">Escolha a opção (Sabor / Tamanho):</label>
         <div id="mpListaVariacoes" class="space-y-2"></div>
+      </div>
+
+      <div class="mb-4">
+        <label class="block text-xs font-bold uppercase text-slate-500 mb-1.5">Observação do item (opcional)</label>
+        <input id="mpObservacao" type="text" maxlength="140" placeholder="Ex: Sem cebola, tirar milho, bem assada..." class="w-full border rounded-2xl p-2.5 text-sm">
       </div>
 
       <div class="flex items-center justify-between border-t pt-4">
@@ -289,7 +294,7 @@
     let lojaAtual = null;
     let carrinho = [];
     let produtoSelecionado = null;
-    let variacaoSelecionada = null;
+    let variacoesSelecionadas = [];
     let qtdModal = 1;
     let enderecoCadastradoCache = '';
     let ultimoWhatsConsultado = '';
@@ -360,7 +365,6 @@
       }
     }
 
-    // Busca a notificacao ativa (nao expirada) destinada a clientes
     async function carregarAvisoAtivoCliente() {
       const agoraIso = new Date().toISOString();
       const { data } = await supabaseClient
@@ -495,12 +499,18 @@
         const precoExibicao = temVar
           ? `A partir de ${formatarMoeda(Math.min(...p.variacoes.map(v => Number(v.preco))))}`
           : formatarMoeda(p.preco_base);
+        const badgeMulti = Number(p.max_variacoes || 1) > 1 && temVar
+          ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gaifu-light text-gaifu-blue ml-1.5">Até ${p.max_variacoes} sabores</span>`
+          : '';
         return `
           <div onclick='abrirModalProduto(${JSON.stringify(p).replace(/'/g, "&#39;")})' class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200 flex gap-3 cursor-pointer hover:border-gaifu-blue transition">
             ${p.foto_url ? `<img src="${p.foto_url}" class="w-24 h-24 rounded-2xl object-cover shrink-0">` : ''}
             <div class="flex-1 flex flex-col justify-between">
               <div>
-                <h4 class="font-bold text-slate-800">${p.nome}</h4>
+                <div class="flex flex-wrap items-center">
+                  <h4 class="font-bold text-slate-800">${p.nome}</h4>
+                  ${badgeMulti}
+                </div>
                 <p class="text-xs text-slate-500 line-clamp-2 mt-0.5">${p.descricao || ''}</p>
               </div>
               <p class="font-bold text-gaifu-blue text-sm mt-2">${precoExibicao}</p>
@@ -525,8 +535,11 @@
       }
       produtoSelecionado = produto;
       qtdModal = 1;
+      variacoesSelecionadas = [];
+
       document.getElementById('mpNome').textContent = produto.nome;
       document.getElementById('mpDescricao').textContent = produto.descricao || '';
+      document.getElementById('mpObservacao').value = '';
       document.getElementById('mpQtd').textContent = qtdModal;
 
       const img = document.getElementById('mpFoto');
@@ -535,15 +548,24 @@
 
       const areaVar = document.getElementById('mpAreaVariacoes');
       const listaVar = document.getElementById('mpListaVariacoes');
+      const labelVar = document.getElementById('mpLabelVariacoes');
       const variacoes = Array.isArray(produto.variacoes) ? produto.variacoes : [];
+      const maxVar = Math.max(1, Number(produto.max_variacoes || 1));
+      const permiteMulti = maxVar > 1 && variacoes.length > 1;
 
       if (variacoes.length > 0) {
         areaVar.classList.remove('hidden');
-        variacaoSelecionada = variacoes[0];
+        labelVar.textContent = permiteMulti
+          ? `Escolha até ${maxVar} opções (sabores/variações):`
+          : 'Escolha a opção (Sabor / Tamanho):';
+
+        variacoesSelecionadas = [variacoes[0]];
+        const inputTipo = permiteMulti ? 'checkbox' : 'radio';
+
         listaVar.innerHTML = variacoes.map((v, idx) => `
           <label class="flex justify-between items-center border p-2.5 rounded-2xl cursor-pointer text-sm">
             <div class="flex items-center gap-2">
-              <input type="radio" name="varProd" ${idx === 0 ? 'checked' : ''} onchange='selecionarVariacao(${idx})'>
+              <input type="${inputTipo}" name="varProd" ${idx === 0 ? 'checked' : ''} onchange="alternarVariacaoProduto(${idx}, ${permiteMulti}, ${maxVar}, this)">
               <span>${v.sabor || ''} ${v.tamanho ? '(' + v.tamanho + ')' : ''}</span>
             </div>
             <span class="font-bold text-gaifu-blue">${formatarMoeda(v.preco)}</span>
@@ -551,16 +573,48 @@
         `).join('');
       } else {
         areaVar.classList.add('hidden');
-        variacaoSelecionada = { sabor: '', tamanho: '', preco: produto.preco_base };
+        variacoesSelecionadas = [{ sabor: '', tamanho: '', preco: Number(produto.preco_base || 0) }];
       }
 
       atualizarPrecoModal();
       document.getElementById('modalProduto').classList.remove('hidden');
     }
 
-    function selecionarVariacao(idx) {
-      variacaoSelecionada = produtoSelecionado.variacoes[idx];
+    function alternarVariacaoProduto(idx, permiteMulti, maxVar, inputEl) {
+      const variacoes = produtoSelecionado.variacoes || [];
+      const escolhida = variacoes[idx];
+      if (!escolhida) return;
+
+      if (!permiteMulti) {
+        variacoesSelecionadas = [escolhida];
+      } else {
+        if (inputEl.checked) {
+          if (variacoesSelecionadas.length >= maxVar) {
+            inputEl.checked = false;
+            return alert(`Você pode selecionar no máximo ${maxVar} opções neste item.`);
+          }
+          variacoesSelecionadas.push(escolhida);
+        } else {
+          variacoesSelecionadas = variacoesSelecionadas.filter(v => v !== escolhida);
+          if (!variacoesSelecionadas.length) {
+            inputEl.checked = true;
+            variacoesSelecionadas = [escolhida];
+            return alert('Selecione pelo menos 1 opção.');
+          }
+        }
+      }
       atualizarPrecoModal();
+    }
+
+    function calcularPrecoUnitarioSelecionado() {
+      if (!variacoesSelecionadas.length) return Number(produtoSelecionado?.preco_base || 0);
+      if (variacoesSelecionadas.length === 1) return Number(variacoesSelecionadas[0].preco || 0);
+
+      const regra = produtoSelecionado?.regra_preco_multi || 'media';
+      const precos = variacoesSelecionadas.map(v => Number(v.preco || 0));
+      if (regra === 'maior') return Math.max(...precos);
+      const soma = precos.reduce((acc, n) => acc + n, 0);
+      return Number((soma / precos.length).toFixed(2));
     }
 
     function alterarQtdModal(delta) {
@@ -570,19 +624,28 @@
     }
 
     function atualizarPrecoModal() {
-      const total = Number(variacaoSelecionada.preco) * qtdModal;
+      const total = calcularPrecoUnitarioSelecionado() * qtdModal;
       document.getElementById('mpTotalBtn').textContent = formatarMoeda(total);
     }
 
     function adicionarAoCarrinho() {
-      const descVar = [variacaoSelecionada.sabor, variacaoSelecionada.tamanho].filter(Boolean).join(' - ');
+      const precoUnit = calcularPrecoUnitarioSelecionado();
+      const descVar = variacoesSelecionadas
+        .map(v => (v.sabor || '') + (v.tamanho ? ` (${v.tamanho})` : ''))
+        .map(s => s.trim())
+        .filter(Boolean)
+        .join(' / ');
+      const obs = (document.getElementById('mpObservacao').value || '').trim();
+
       carrinho.push({
         produto_id: produtoSelecionado.id,
         nome: produtoSelecionado.nome,
         variacao: descVar,
-        preco_unit: Number(variacaoSelecionada.preco),
+        variacoes_selecionadas: variacoesSelecionadas,
+        observacao: obs,
+        preco_unit: precoUnit,
         qtd: qtdModal,
-        subtotal: Number(variacaoSelecionada.preco) * qtdModal
+        subtotal: Number((precoUnit * qtdModal).toFixed(2))
       });
       fecharModal('modalProduto');
       atualizarBarraCarrinho();
@@ -638,12 +701,13 @@
     function abrirModalCheckout() {
       const lista = document.getElementById('checkoutItens');
       lista.innerHTML = carrinho.map((item, idx) => `
-        <div class="py-2 flex justify-between items-center">
+        <div class="py-2 flex justify-between items-start gap-2">
           <div>
             <p class="font-semibold">${item.qtd}x ${item.nome}</p>
             ${item.variacao ? `<p class="text-xs text-slate-500">${item.variacao}</p>` : ''}
+            ${item.observacao ? `<p class="text-[11px] text-amber-700 font-medium">Obs: ${item.observacao}</p>` : ''}
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 shrink-0">
             <span class="font-medium">${formatarMoeda(item.subtotal)}</span>
             <button onclick="removerItem(${idx})" class="text-red-500 text-xs font-bold">✕</button>
           </div>

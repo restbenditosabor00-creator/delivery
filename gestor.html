@@ -407,8 +407,22 @@
           <input type="hidden" id="prodFotoUrlAtual">
         </div>
 
-        <div class="border-t pt-3">
-          <div class="flex justify-between items-center mb-2">
+        <div class="border-t pt-3 space-y-2.5">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Qtd. máx. de sabores/var.</label>
+              <input id="prodMaxVariacoes" type="number" min="1" max="6" value="1" class="w-full border rounded-lg p-2 text-xs">
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Regra do preço (múltiplos)</label>
+              <select id="prodRegraPreco" class="w-full border rounded-lg p-2 text-xs bg-white">
+                <option value="media">Média dos sabores</option>
+                <option value="maior">Maior sabor</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex justify-between items-center">
             <label class="text-xs font-bold uppercase text-slate-500">Variações (Sabor, Tamanho e Preço)</label>
             <button type="button" onclick="adicionarLinhaVariacao()" class="text-xs bg-gaifu-light text-gaifu-blue hover:bg-gaifu-yellow px-2.5 py-1 rounded font-semibold">+ Adicionar</button>
           </div>
@@ -527,7 +541,6 @@
       return `${(obterPercentualComissaoLoja() * 100).toFixed(2).replace('.', ',')}%`;
     }
 
-    // Retorna o valor dos itens sem a taxa de entrega para evitar cobranca de comissao sobre o frete
     function obterBaseComissaoPedido(pedido) {
       const taxaEntrega = Number(pedido.taxa_entrega || 0);
       if (pedido.subtotal !== null && pedido.subtotal !== undefined) {
@@ -797,6 +810,9 @@
       (p.itens || []).forEach(i => {
         const varTxt = i.variacao ? ` (${removerAcentos(i.variacao)})` : '';
         linhas.push(`${i.qtd}x ${removerAcentos(i.nome)}${varTxt}`);
+        if (i.observacao) {
+          linhas.push(`   OBS: ${removerAcentos(i.observacao)}`);
+        }
         linhas.push(`   ${formatarMoeda(i.subtotal)}`);
       });
 
@@ -861,9 +877,12 @@
       document.getElementById('npTotal').textContent = formatarMoeda(p.total);
 
       document.getElementById('npItens').innerHTML = (p.itens || []).map(i => `
-        <li class="py-1.5 flex justify-between">
-          <span><strong>${i.qtd}x</strong> ${i.nome} ${i.variacao ? '(' + i.variacao + ')' : ''}</span>
-          <span class="font-semibold">${formatarMoeda(i.subtotal)}</span>
+        <li class="py-1.5">
+          <div class="flex justify-between">
+            <span><strong>${i.qtd}x</strong> ${i.nome} ${i.variacao ? '(' + i.variacao + ')' : ''}</span>
+            <span class="font-semibold">${formatarMoeda(i.subtotal)}</span>
+          </div>
+          ${i.observacao ? `<p class="text-[11px] text-amber-700 font-medium pl-3 mt-0.5">Obs: ${i.observacao}</p>` : ''}
         </li>
       `).join('');
 
@@ -948,9 +967,12 @@
 
       lista.innerHTML = filtrados.map(p => {
         const itensHtml = (p.itens || []).map(i => `
-          <li class="flex justify-between text-xs py-0.5">
-            <span><strong>${i.qtd}x</strong> ${i.nome} ${i.variacao ? '(' + i.variacao + ')' : ''}</span>
-            <span>${formatarMoeda(i.subtotal)}</span>
+          <li class="py-1">
+            <div class="flex justify-between text-xs">
+              <span><strong>${i.qtd}x</strong> ${i.nome} ${i.variacao ? '(' + i.variacao + ')' : ''}</span>
+              <span>${formatarMoeda(i.subtotal)}</span>
+            </div>
+            ${i.observacao ? `<p class="text-[11px] text-amber-700 font-medium pl-3">Obs: ${i.observacao}</p>` : ''}
           </li>
         `).join('');
 
@@ -1026,7 +1048,7 @@
                 </p>
               </div>
 
-              <ul class="border-y border-slate-100 py-2 my-2">${itensHtml}</ul>
+              <ul class="border-y border-slate-100 py-1.5 my-2">${itensHtml}</ul>
 
               <div class="flex justify-between text-xs text-slate-600">
                 <span>Taxa de entrega: ${formatarMoeda(p.taxa_entrega)}</span>
@@ -1273,6 +1295,7 @@
               <p class="text-xs text-slate-500 mt-1">${p.descricao || ''}</p>
               <p class="text-xs font-bold text-gaifu-blue mt-2">
                 ${p.variacoes?.length ? `${p.variacoes.length} variação(ões)` : formatarMoeda(p.preco_base)}
+                ${Number(p.max_variacoes || 1) > 1 ? ` · até ${p.max_variacoes} sabores` : ''}
               </p>
             </div>
           </div>
@@ -1293,6 +1316,8 @@
       document.getElementById('prodPrecoBase').value = '';
       document.getElementById('prodFotoFile').value = '';
       document.getElementById('prodFotoUrlAtual').value = '';
+      document.getElementById('prodMaxVariacoes').value = '1';
+      document.getElementById('prodRegraPreco').value = 'media';
       document.getElementById('containerVariacoes').innerHTML = '';
       document.getElementById('modalProdutoGestor').classList.remove('hidden');
     }
@@ -1306,6 +1331,8 @@
       document.getElementById('prodDescricao').value = p.descricao || '';
       document.getElementById('prodPrecoBase').value = p.preco_base || '';
       document.getElementById('prodFotoUrlAtual').value = p.foto_url || '';
+      document.getElementById('prodMaxVariacoes').value = p.max_variacoes || 1;
+      document.getElementById('prodRegraPreco').value = p.regra_preco_multi || 'media';
       (p.variacoes || []).forEach(v => adicionarLinhaVariacao(v.sabor, v.tamanho, v.preco));
     }
 
@@ -1327,6 +1354,8 @@
       const categoria = document.getElementById('prodCategoria').value.trim() || 'Geral';
       const descricao = document.getElementById('prodDescricao').value.trim();
       const preco_base = Number(document.getElementById('prodPrecoBase').value || 0);
+      const max_variacoes = Math.min(6, Math.max(1, Number(document.getElementById('prodMaxVariacoes').value || 1)));
+      const regra_preco_multi = document.getElementById('prodRegraPreco').value || 'media';
       const arquivoFoto = document.getElementById('prodFotoFile').files[0];
       let foto_url = document.getElementById('prodFotoUrlAtual').value;
 
@@ -1355,7 +1384,17 @@
         foto_url = urlData.publicUrl;
       }
 
-      const payload = { loja_id: lojaLogada.id, nome, categoria, descricao, preco_base, foto_url, variacoes };
+      const payload = {
+        loja_id: lojaLogada.id,
+        nome,
+        categoria,
+        descricao,
+        preco_base,
+        foto_url,
+        variacoes,
+        max_variacoes,
+        regra_preco_multi
+      };
 
       const res = id
         ? await supabaseClient.from('produtos').update(payload).eq('id', id)

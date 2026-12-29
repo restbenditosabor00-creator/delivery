@@ -1361,12 +1361,20 @@
 
       if (!nome) return alert('Informe o nome do produto.');
 
+      // Preserva variações mesmo quando o campo Preço fica em branco (usa preco_base como fallback)
       const variacoes = [];
       document.querySelectorAll('.linha-variacao').forEach(linha => {
         const sabor = linha.querySelector('.var-sabor').value.trim();
         const tamanho = linha.querySelector('.var-tamanho').value.trim();
-        const preco = Number(linha.querySelector('.var-preco').value || 0);
-        if ((sabor || tamanho) && preco > 0) variacoes.push({ sabor, tamanho, preco });
+        const precoRaw = linha.querySelector('.var-preco').value;
+        const preco = precoRaw === '' ? preco_base : Number(precoRaw);
+        if (sabor || tamanho) {
+          variacoes.push({
+            sabor,
+            tamanho,
+            preco: isNaN(preco) || preco < 0 ? 0 : preco
+          });
+        }
       });
 
       const btn = document.getElementById('btnSalvarProd');
@@ -1396,9 +1404,17 @@
         regra_preco_multi
       };
 
-      const res = id
+      let res = id
         ? await supabaseClient.from('produtos').update(payload).eq('id', id)
         : await supabaseClient.from('produtos').insert([payload]);
+
+      // Fallback se as colunas max_variacoes/regra_preco_multi ainda não existirem no Supabase
+      if (res.error && /max_variacoes|regra_preco_multi/i.test(res.error.message || '')) {
+        const payloadLegado = { loja_id: lojaLogada.id, nome, categoria, descricao, preco_base, foto_url, variacoes };
+        res = id
+          ? await supabaseClient.from('produtos').update(payloadLegado).eq('id', id)
+          : await supabaseClient.from('produtos').insert([payloadLegado]);
+      }
 
       btn.disabled = false; btn.textContent = 'Salvar Item';
 

@@ -230,14 +230,15 @@
         </div>
       </section>
 
-      <!-- ABA 4: GESTAO DE CARDAPIO -->
+      <!-- ABA 4: GESTAO DE CARDAPIO (COM FILTRO POR CATEGORIA) -->
       <section id="aba-cardapio" class="aba-conteudo hidden">
-        <div class="flex justify-between items-center mb-4">
+        <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
           <h2 class="font-bold text-lg text-gaifu-blue">Itens do Cardápio</h2>
           <button onclick="abrirModalCadastroProduto()" class="bg-gaifu-yellow hover:bg-gaifu-yellowDark text-gaifu-blue text-sm font-bold px-4 py-2 rounded-lg shadow-sm">
             + Novo Item
           </button>
         </div>
+        <div id="filtroCategoriasGestor" class="flex gap-2 overflow-x-auto pb-2 mb-4"></div>
         <div id="listaCardapioGestor" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
       </section>
 
@@ -506,6 +507,9 @@
     let statusAbaAtual = 'novo';
     let pedidosPendentesGuia = [];
 
+    let produtosGestorCache = [];
+    let categoriaGestorAtual = 'TODAS';
+
     let primeiraCargaPedidos = true;
     let idsPedidosConhecidos = new Set();
     let pedidoAtualPopup = null;
@@ -635,6 +639,7 @@
 
       liberarAudioTablet();
       lojaLogada = loja;
+      categoriaGestorAtual = 'TODAS';
       primeiraCargaPedidos = true;
       idsPedidosConhecidos = new Set();
 
@@ -1275,21 +1280,72 @@
         .from('produtos')
         .select('*')
         .eq('loja_id', lojaLogada.id)
+        .order('categoria')
         .order('nome');
 
+      produtosGestorCache = data || [];
+      renderizarFiltroCategoriasGestor();
+      renderizarListaCardapioGestor();
+    }
+
+    function renderizarFiltroCategoriasGestor() {
+      const container = document.getElementById('filtroCategoriasGestor');
+      if (!container) return;
+
+      const categorias = Array.from(new Set(
+        produtosGestorCache.map(p => (p.categoria || '').trim() || 'Geral')
+      ));
+
+      if (!categorias.length) {
+        container.innerHTML = '';
+        return;
+      }
+
+      const opcoes = ['TODAS', ...categorias];
+      container.innerHTML = opcoes.map(cat => {
+        const ativa = categoriaGestorAtual === cat;
+        const label = cat === 'TODAS' ? 'Todas' : cat;
+        return `
+          <button type="button" onclick="selecionarCategoriaGestor('${cat.replace(/'/g, "\\'")}')"
+            class="px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition ${ativa ? 'bg-gaifu-blue text-white border-gaifu-blue' : 'bg-white text-slate-700 border-slate-200 hover:bg-gaifu-light'}">
+            ${label}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selecionarCategoriaGestor(cat) {
+      categoriaGestorAtual = cat;
+      renderizarFiltroCategoriasGestor();
+      renderizarListaCardapioGestor();
+    }
+
+    function renderizarListaCardapioGestor() {
       const container = document.getElementById('listaCardapioGestor');
-      if (!data || !data.length) {
+      if (!produtosGestorCache.length) {
         container.innerHTML = '<p class="text-sm text-slate-500">Nenhum produto cadastrado ainda.</p>';
         return;
       }
 
-      container.innerHTML = data.map(p => `
+      const filtrados = categoriaGestorAtual === 'TODAS'
+        ? produtosGestorCache
+        : produtosGestorCache.filter(p => ((p.categoria || '').trim() || 'Geral') === categoriaGestorAtual);
+
+      if (!filtrados.length) {
+        container.innerHTML = `<p class="text-sm text-slate-500">Nenhum item na categoria "${categoriaGestorAtual}".</p>`;
+        return;
+      }
+
+      container.innerHTML = filtrados.map(p => `
         <div class="bg-white rounded-xl border border-slate-200 overflow-hidden flex flex-col justify-between">
           <div>
             ${p.foto_url ? `<img src="${p.foto_url}" class="w-full h-36 object-cover">` : '<div class="w-full h-24 bg-slate-100 flex items-center justify-center text-xs text-slate-400">Sem foto</div>'}
             <div class="p-3">
-              <div class="flex justify-between items-start">
-                <h4 class="font-bold text-gaifu-blue">${p.nome}</h4>
+              <div class="flex justify-between items-start gap-2">
+                <div>
+                  <h4 class="font-bold text-gaifu-blue">${p.nome}</h4>
+                  <span class="text-[10px] font-semibold text-slate-500">${(p.categoria || '').trim() || 'Geral'}</span>
+                </div>
                 <span class="text-[10px] font-bold px-2 py-0.5 rounded ${p.ativo ? 'bg-gaifu-yellow text-gaifu-blue' : 'bg-slate-200 text-slate-600'}">${p.ativo ? 'Ativo' : 'Inativo'}</span>
               </div>
               <p class="text-xs text-slate-500 mt-1">${p.descricao || ''}</p>
@@ -1311,7 +1367,7 @@
       document.getElementById('tituloModalProd').textContent = 'Novo Item no Cardápio';
       document.getElementById('prodId').value = '';
       document.getElementById('prodNome').value = '';
-      document.getElementById('prodCategoria').value = 'Lanches';
+      document.getElementById('prodCategoria').value = categoriaGestorAtual !== 'TODAS' ? categoriaGestorAtual : 'Lanches';
       document.getElementById('prodDescricao').value = '';
       document.getElementById('prodPrecoBase').value = '';
       document.getElementById('prodFotoFile').value = '';

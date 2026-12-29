@@ -115,10 +115,28 @@
       </div>
     </section>
 
-    <!-- TELA 2: CARDAPIO DA LOJA -->
+    <!-- TELA 2: LOJA -> CATEGORIAS -> ITENS -->
     <section id="telaCardapio" class="hidden">
-      <div id="infoLoja" class="bg-white p-5 rounded-3xl shadow-sm border border-slate-200 mb-4"></div>
-      <div id="listaProdutos" class="grid gap-3"></div>
+      <div id="infoLoja" class="bg-white p-5 rounded-3xl shadow-sm border border-slate-200 mb-5"></div>
+
+      <!-- Nivel 1: Categorias do estabelecimento -->
+      <div id="secaoCategoriasLoja">
+        <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-6 text-center sm:text-left">
+          Categorias
+        </h3>
+        <div id="listaCategoriasLoja" class="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-8"></div>
+      </div>
+
+      <!-- Nivel 2: Itens da categoria selecionada -->
+      <div id="secaoItensCategoria" class="hidden">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <button onclick="voltarParaCategorias()" class="text-xs bg-white hover:bg-gaifu-light text-gaifu-blue border border-slate-200 px-3.5 py-2 rounded-full font-bold">
+            ← Categorias
+          </button>
+          <h3 id="tituloCategoriaAtual" class="text-sm font-bold text-gaifu-blue uppercase tracking-wide"></h3>
+        </div>
+        <div id="listaProdutos" class="grid gap-3"></div>
+      </div>
     </section>
 
   </main>
@@ -292,6 +310,8 @@
 
   <script>
     let lojaAtual = null;
+    let produtosLojaAtual = [];
+    let categoriasAgrupadas = [];
     let carrinho = [];
     let produtoSelecionado = null;
     let variacoesSelecionadas = [];
@@ -452,6 +472,8 @@
 
     async function abrirLoja(loja) {
       lojaAtual = loja;
+      produtosLojaAtual = [];
+      categoriasAgrupadas = [];
       carrinho = [];
       atualizarBarraCarrinho();
 
@@ -481,20 +503,61 @@
         </div>
       `;
 
+      document.getElementById('secaoCategoriasLoja').classList.remove('hidden');
+      document.getElementById('secaoItensCategoria').classList.add('hidden');
+      document.getElementById('listaCategoriasLoja').innerHTML = '<p class="col-span-full text-sm text-slate-500">Carregando categorias...</p>';
+
       const { data: produtos } = await supabaseClient
         .from('produtos')
         .select('*')
         .eq('loja_id', loja.id)
         .eq('ativo', true)
-        .order('categoria');
+        .order('categoria')
+        .order('nome');
 
-      const lista = document.getElementById('listaProdutos');
-      if (!produtos || !produtos.length) {
-        lista.innerHTML = '<p class="text-sm text-slate-500">Cardápio vazio no momento.</p>';
+      produtosLojaAtual = produtos || [];
+      renderizarCategoriasLoja();
+    }
+
+    function renderizarCategoriasLoja() {
+      const container = document.getElementById('listaCategoriasLoja');
+      if (!produtosLojaAtual.length) {
+        container.innerHTML = '<p class="col-span-full text-sm text-slate-500">Cardápio vazio no momento.</p>';
         return;
       }
 
-      lista.innerHTML = produtos.map(p => {
+      const mapa = new Map();
+      produtosLojaAtual.forEach(p => {
+        const nomeCat = (p.categoria || '').trim() || 'Geral';
+        if (!mapa.has(nomeCat)) mapa.set(nomeCat, []);
+        mapa.get(nomeCat).push(p);
+      });
+
+      categoriasAgrupadas = Array.from(mapa.entries()).map(([nome, itens]) => ({ nome, itens }));
+      const estaAberta = Boolean(lojaAtual.aberta);
+      const logoUrl = obterLogoLoja(lojaAtual);
+
+      container.innerHTML = categoriasAgrupadas.map((cat, idx) => `
+        <div onclick="selecionarCategoriaLoja(${idx})" class="loja-card-wrap cursor-pointer group">
+          <img src="${logoUrl}" alt="${cat.nome}" class="loja-avatar ${estaAberta ? '' : 'loja-avatar-fechada'}">
+          <div class="bg-white pt-14 pb-4 px-3 rounded-3xl shadow-sm border border-slate-200 group-hover:border-gaifu-blue transition text-center">
+            <h4 class="font-bold text-sm sm:text-base leading-snug ${estaAberta ? 'text-gaifu-blue' : 'text-red-600'}">${cat.nome}</h4>
+            <p class="text-[11px] text-slate-500 mt-1.5">${cat.itens.length} ${cat.itens.length === 1 ? 'item' : 'itens'}</p>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function selecionarCategoriaLoja(idx) {
+      const cat = categoriasAgrupadas[idx];
+      if (!cat) return;
+
+      document.getElementById('secaoCategoriasLoja').classList.add('hidden');
+      document.getElementById('secaoItensCategoria').classList.remove('hidden');
+      document.getElementById('tituloCategoriaAtual').textContent = cat.nome;
+
+      const lista = document.getElementById('listaProdutos');
+      lista.innerHTML = cat.itens.map(p => {
         const temVar = Array.isArray(p.variacoes) && p.variacoes.length > 0;
         const precoExibicao = temVar
           ? `A partir de ${formatarMoeda(Math.min(...p.variacoes.map(v => Number(v.preco))))}`
@@ -518,6 +581,11 @@
           </div>
         `;
       }).join('');
+    }
+
+    function voltarParaCategorias() {
+      document.getElementById('secaoItensCategoria').classList.add('hidden');
+      document.getElementById('secaoCategoriasLoja').classList.remove('hidden');
     }
 
     function voltarParaLojas() {
